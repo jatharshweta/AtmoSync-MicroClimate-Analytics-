@@ -1,4 +1,3 @@
-
 version: 2
 
 models:
@@ -164,3 +163,54 @@ seeds:
       - name: destination
         data_tests:
           - not_null
+
+  - name: stg_sensor_readings
+    description: "Transformed sensor readings with prototype condition classification"
+    columns:
+      - name: container_id
+        data_tests:
+          - not_null
+      - name: reading_timestamp
+        data_tests:
+          - not_null
+      - name: temperature_c
+        data_tests:
+          - not_null
+      - name: humidity_percent
+        data_tests:
+          - not_null
+      - name: vibration_mm_s
+        data_tests:
+          - not_null
+      - name: prototype_condition
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['VALID', 'CHECK_REQUIRED']
+
+
+      
+  - name: container_analytics
+    description: "Container-level sensor analytics and aggregation"
+    columns:
+      - name: container_id
+        data_tests:
+          - unique
+          - not_null
+      - name: total_readings
+        data_tests:
+          - not_null
+      - name: avg_temperature
+        data_tests:
+          - not_null
+      - name: avg_humidity
+        data_tests:
+          - not_null
+      - name: avg_vibration
+        data_tests:
+          - not_null
+      - name: check_required_count
+        data_tests:
+          - not_null
+
