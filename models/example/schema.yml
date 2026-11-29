@@ -2,20 +2,165 @@
 version: 2
 
 models:
-  - name: my_first_dbt_model
-    description: "A starter dbt model"
+  - name: stg_sensor_readings
+    description: "Cleaned sensor readings with prototype condition classification"
     columns:
-      - name: id
-        description: "The primary key for this table"
+      - name: container_id
         data_tests:
-          - unique
+          - not_null
+      - name: reading_timestamp
+        data_tests:
+          - not_null
+      - name: temperature_c
+        data_tests:
+          - not_null
+      - name: humidity_percent
+        data_tests:
+          - not_null
+      - name: vibration_mm_s
+        data_tests:
+          - not_null
+      - name: prototype_condition
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['VALID', 'CHECK_REQUIRED', 'INVALID']
+
+  - name: container_analytics
+    description: "Container-level sensor analytics joined with market pricing"
+    columns:
+      - name: container_id
+        data_tests:
+          - not_null
+      - name: total_readings
+        data_tests:
+          - not_null
+      - name: avg_temperature
+        data_tests:
+          - not_null
+      - name: avg_humidity
+        data_tests:
+          - not_null
+      - name: avg_vibration
+        data_tests:
+          - not_null
+      - name: check_required_count
+        data_tests:
+          - not_null
+      - name: commodity
+        data_tests:
           - not_null
 
-  - name: my_second_dbt_model
-    description: "A starter dbt model"
+  - name: spoilage_arbitrage
+    description: "Container risk analysis and market recommendation"
     columns:
-      - name: id
-        description: "The primary key for this table"
+      - name: container_id
         data_tests:
+          - not_null
+      - name: risk_level
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['HIGH', 'MEDIUM', 'LOW']
+      - name: recommendation
+        data_tests:
+          - not_null
+
+  - name: container_routes_analysis
+    description: "Historical container route information"
+    columns:
+      - name: container_id
+        data_tests:
+          - not_null
+      - name: origin
+        data_tests:
+          - not_null
+      - name: destination
+        data_tests:
+          - not_null
+
+  - name: temperature_analysis
+    description: "Container temperature fluctuation analysis"
+    columns:
+      - name: container_id
+        data_tests:
+          - not_null
+      - name: reading_timestamp
+        data_tests:
+          - not_null
+      - name: temperature_c
+        data_tests:
+          - not_null
+      - name: temperature_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['HIGH', 'LOW', 'NORMAL']
+
+  - name: container_alerts
+    description: "Container alert report with priority and action messages"
+    columns:
+      - name: container_id
+        data_tests:
+          - not_null
+      - name: alert_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['CRITICAL ALERT', 'WARNING', 'DATA ALERT', 'NORMAL']
+      - name: alert_priority
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['P1', 'P2', 'INFO', 'P3']
+      - name: alert_message
+        data_tests:
+          - not_null
+
+  - name: alert_summary
+    description: "Summary of containers grouped by alert status and priority"
+    columns:
+      - name: alert_status
+        data_tests:
+          - not_null
+      - name: alert_priority
+        data_tests:
+          - not_null
+      - name: total_containers
+        data_tests:
+          - not_null
+
+seeds:
+  - name: market_prices
+    description: "Mock tomato commodity market pricing data"
+    columns:
+      - name: market_name
+        data_tests:
+          - not_null
           - unique
+      - name: commodity
+        data_tests:
+          - not_null
+      - name: price_per_kg
+        data_tests:
+          - not_null
+      - name: distance_km
+        data_tests:
+          - not_null
+
+  - name: container_routes
+    description: "Synthetic historical container route data"
+    columns:
+      - name: container_id
+        data_tests:
+          - not_null
+      - name: origin
+        data_tests:
+          - not_null
+      - name: destination
+        data_tests:
           - not_null

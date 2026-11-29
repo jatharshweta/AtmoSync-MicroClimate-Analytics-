@@ -1,17 +1,14 @@
 
 import csv
 import random
-from datetime import datetime, timedelta
-
-# AtmoSync - Multi-Container IoT Sensor Simulator
+import time
+from datetime import datetime
 
 CONTAINERS = ["CONT_001", "CONT_002"]
-READINGS_PER_CONTAINER = 10
-
-# Sensor Data Validation Function
+OUTPUT_FILE = "sensor_readings.csv"
+INTERVAL_SECONDS = 5
 
 def validate_reading(reading):
-
     if not (2 <= reading["temperature_c"] <= 8):
         return "CHECK_REQUIRED"
 
@@ -22,33 +19,8 @@ def validate_reading(reading):
         return "CHECK_REQUIRED"
 
     return "VALID"
-# Test abnormal sensor reading
 
-test_reading = {
-    "temperature_c": 10,
-    "humidity_percent": 85,
-    "vibration_mm_s": 0.5
-}
 
-print("Validation Test:", validate_reading(test_reading))
-data = []
-start_time = datetime.now()
-
-for container_id in CONTAINERS:
-
-    for i in range(READINGS_PER_CONTAINER):
-
-        reading = {
-            "timestamp": (start_time + timedelta(minutes=i)).isoformat(),
-            "container_id": container_id,
-            "temperature_c": round(random.uniform(2, 8), 2),
-            "humidity_percent": round(random.uniform(80, 95), 2),
-            "vibration_mm_s": round(random.uniform(0.1, 0.8), 2)
-        }
-        reading["sensor_status"] = validate_reading(reading)
-        data.append(reading)
-
-# Save sensor readings to CSV
 fieldnames = [
     "timestamp",
     "container_id",
@@ -58,13 +30,39 @@ fieldnames = [
     "sensor_status"
 ]
 
-with open("sensor_readings.csv", "w", newline="") as file:
-    writer = csv.DictWriter(file, fieldnames=fieldnames)
-    writer.writeheader()
-    writer.writerows(data)
+print("AtmoSync Continuous IoT Simulator Started!")
+print("Press CTRL+C to stop.")
 
-print("AtmoSync Sensor Simulator Started!")
-print(f"Total containers: {len(CONTAINERS)}")
-print(f"Readings per container: {READINGS_PER_CONTAINER}")
-print(f"Total readings generated: {len(data)}")
-print("Data saved to sensor_readings.csv")
+try:
+    with open(OUTPUT_FILE, "a", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=fieldnames)
+
+        if file.tell() == 0:
+            writer.writeheader()
+
+        while True:
+            for container_id in CONTAINERS:
+                reading = {
+                    "timestamp": datetime.now().isoformat(),
+                    "container_id": container_id,
+                    "temperature_c": round(random.uniform(2, 10), 2),
+                    "humidity_percent": round(random.uniform(75, 98), 2),
+                    "vibration_mm_s": round(random.uniform(0.05, 1.0), 2)
+                }
+
+                reading["sensor_status"] = validate_reading(reading)
+
+                writer.writerow(reading)
+                file.flush()
+
+                print(
+                    f"{container_id} | "
+                    f"{reading['temperature_c']} °C | "
+                    f"{reading['humidity_percent']}% | "
+                    f"{reading['sensor_status']}"
+                )
+
+            time.sleep(INTERVAL_SECONDS)
+
+except KeyboardInterrupt:
+    print("\nSimulator stopped safely.")

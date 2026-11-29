@@ -3,3 +3,18 @@ target/
 dbt_packages/
 logs/
 .env
+
+# Credentials and secrets
+.streamlit/secrets.toml
+**/secrets.toml
+.env
+profiles.yml
+**/profiles.yml
+
+# Generated files
+logs/
+target/
+dbt_packages/
+__pycache__/
+*.pyc
+sensor_readings.csv

@@ -1,0 +1,7 @@
+container_id,origin,destination,departure_timestamp,arrival_timestamp,distance_km
+CONT_001,Kolhapur,Pune,2026-11-20 08:00:00,2026-11-20 13:00:00,230
+CONT_001,Pune,Mumbai,2026-11-21 07:00:00,2026-11-21 15:00:00,150
+CONT_002,Kolhapur,Sangli,2026-11-22 09:00:00,2026-11-22 11:00:00,50
+CONT_002,Sangli,Pune,2026-11-23 08:00:00,2026-11-23 13:00:00,190
+CONT_001,Mumbai,Pune,2026-11-24 06:00:00,2026-11-24 14:00:00,150
+CONT_002,Pune,Kolhapur,2026-11-25 07:00:00,2026-11-25 13:00:00,230
