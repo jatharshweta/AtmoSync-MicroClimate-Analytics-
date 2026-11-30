@@ -1,3 +1,4 @@
+
 version: 2
 
 models:
@@ -62,8 +63,95 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['HIGH', 'MEDIUM', 'LOW']
+                values: ['HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT DATA']
       - name: recommendation
+        data_tests:
+          - not_null
+
+  - name: market_arbitrage_analysis
+    description: "Financial analysis and market ranking based on estimated net margin"
+    columns:
+      - name: container_id
+        data_tests:
+          - not_null
+      - name: risk_level
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT DATA']
+      - name: market_name
+        data_tests:
+          - not_null
+      - name: commodity
+        data_tests:
+          - not_null
+      - name: price_per_kg
+        data_tests:
+          - not_null
+      - name: distance_km
+        data_tests:
+          - not_null
+      - name: expected_revenue
+        data_tests:
+          - not_null
+      - name: estimated_purchase_cost
+        data_tests:
+          - not_null
+      - name: estimated_transport_cost
+        data_tests:
+          - not_null
+      - name: estimated_net_margin
+        data_tests:
+          - not_null
+      - name: market_rank
+        data_tests:
+          - not_null
+      - name: market_recommendation
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - 'URGENT - Review container before dispatch'
+                  - 'MONITOR - Evaluate dispatch conditions'
+                  - 'RECOMMENDED - Highest estimated net margin'
+                  - 'ALTERNATIVE MARKET'
+
+  - name: container_rerouting_recommendations
+    description: "Highest-margin market recommendations for containers"
+    columns:
+      - name: container_id
+        data_tests:
+          - not_null
+      - name: risk_level
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT DATA']
+      - name: recommended_market
+        data_tests:
+          - not_null
+      - name: commodity
+        data_tests:
+          - not_null
+      - name: estimated_transport_cost
+        data_tests:
+          - not_null
+      - name: estimated_net_margin
+        data_tests:
+          - not_null
+      - name: rerouting_action
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - 'URGENT INSPECTION - Review before dispatch'
+                  - 'CAUTION - Verify container conditions before dispatch'
+                  - 'ROUTE REVIEW - Consider the highest-margin market'
+      - name: recommendation_generated_at
         data_tests:
           - not_null
 
@@ -79,6 +167,18 @@ models:
       - name: destination
         data_tests:
           - not_null
+      - name: departure_timestamp
+        data_tests:
+          - not_null
+      - name: arrival_timestamp
+        data_tests:
+          - not_null
+      - name: distance_km
+        data_tests:
+          - not_null
+      - name: travel_duration_minutes
+        data_tests:
+          - not_null
 
   - name: temperature_analysis
     description: "Container temperature fluctuation analysis"
@@ -92,8 +192,12 @@ models:
       - name: temperature_c
         data_tests:
           - not_null
+      - name: rolling_avg_temperature
+        data_tests:
+          - not_null
       - name: temperature_status
         data_tests:
+          - not_null
           - accepted_values:
               arguments:
                 values: ['HIGH', 'LOW', 'NORMAL']
@@ -132,6 +236,9 @@ models:
       - name: total_containers
         data_tests:
           - not_null
+      - name: summary_generated_at
+        data_tests:
+          - not_null
 
 seeds:
   - name: market_prices
@@ -163,54 +270,3 @@ seeds:
       - name: destination
         data_tests:
           - not_null
-
-  - name: stg_sensor_readings
-    description: "Transformed sensor readings with prototype condition classification"
-    columns:
-      - name: container_id
-        data_tests:
-          - not_null
-      - name: reading_timestamp
-        data_tests:
-          - not_null
-      - name: temperature_c
-        data_tests:
-          - not_null
-      - name: humidity_percent
-        data_tests:
-          - not_null
-      - name: vibration_mm_s
-        data_tests:
-          - not_null
-      - name: prototype_condition
-        data_tests:
-          - not_null
-          - accepted_values:
-              arguments:
-                values: ['VALID', 'CHECK_REQUIRED']
-
-
-      
-  - name: container_analytics
-    description: "Container-level sensor analytics and aggregation"
-    columns:
-      - name: container_id
-        data_tests:
-          - unique
-          - not_null
-      - name: total_readings
-        data_tests:
-          - not_null
-      - name: avg_temperature
-        data_tests:
-          - not_null
-      - name: avg_humidity
-        data_tests:
-          - not_null
-      - name: avg_vibration
-        data_tests:
-          - not_null
-      - name: check_required_count
-        data_tests:
-          - not_null
-
