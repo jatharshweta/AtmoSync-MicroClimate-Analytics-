@@ -69,3 +69,16 @@
 
 
 Note: Sensor readings and commodity prices currently use mock data.
+
+## Additional Week 4 Progress
+
+- Sensor Data Validation Script
+- Missing Value Detection
+- Duplicate Record Detection
+- Numeric Value Validation
+- Sensor Range Validation
+- NaN and Infinity Detection
+- Sensor-wise Error Summary
+- Automatic Validation Report Generation
+
+Status: Implementation added; final testing pending.

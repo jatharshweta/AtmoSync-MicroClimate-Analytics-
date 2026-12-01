@@ -32,7 +32,13 @@ SELECT
     estimated_transport_cost,
     estimated_net_margin,
 
-    CASE
+       CASE
+        WHEN risk_level = 'CRITICAL'
+            THEN 'CRITICAL - HOLD DISPATCH AND INSPECT IMMEDIATELY'
+
+        WHEN risk_level = 'INSUFFICIENT DATA'
+            THEN 'DATA INSUFFICIENT - VERIFY SENSOR DATA BEFORE DISPATCH'
+
         WHEN risk_level = 'HIGH'
             THEN 'URGENT INSPECTION - Review before dispatch'
 

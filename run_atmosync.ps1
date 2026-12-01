@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$ProjectDir = "D:\AtmoSync\atmosync_dbt"
+$ProjectDir = "D:\AtmoSync-Git\AtmoSync-MicroClimate-Analytics-"
 $LogDir = Join-Path $ProjectDir "logs"
 
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
@@ -14,7 +14,7 @@ Set-Location $ProjectDir
 Start-Transcript -Path $LogFile
 
 try {
-    Write-Host "Starting AtmoSync Pipeline..."
+    Write-Host "Starting AtmoSync Automated Pipeline..."
 
     dbt build
 

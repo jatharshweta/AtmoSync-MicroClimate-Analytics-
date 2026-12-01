@@ -318,3 +318,50 @@ AtmoSync/
 - Spoilage risk scores are prototype condition-breach indicators.
 - Rerouting recommendations are based on calculated market margins.
 - Alert models generate reports; external notifications are not implemented.
+
+## Week 4 – Advanced Analytics and Automation
+
+### Implemented Features
+- Advanced Spoilage Risk Analysis
+- Temperature, Humidity and Vibration Risk Factors
+- Net Arbitrage Margin Calculation
+- Kafka Consumer for Snowflake Data Ingestion
+- dbt Pipeline Script
+
+### Pending Tasks
+- Apache Superset Dashboard
+- Slack and Email Alerts
+- Windows Task Scheduler Setup
+- Final End-to-End Testing
+
+### Project Data Note
+Sensor readings, commodity prices and financial assumptions currently use prototype/mock data. Final validation is pending.
+
+## Python Dependencies
+
+| Package | Purpose |
+|---|---|
+| kafka-python | Kafka producer and consumer |
+| snowflake-connector-python | Connect Python with Snowflake |
+| dbt-snowflake | Data transformation using dbt |
+| pandas | Data cleaning and analysis |
+
+## Additional Project Tools
+- Python
+- Apache Kafka
+- Snowflake
+- dbt
+- Streamlit
+- Power BI
+- Git and GitHub
+
+## Documentation
+
+- [Project Summary](PROJECT_SUMMARY.md)
+- [Setup Guide](SETUP_GUIDE.md)
+- [Week 4 Implementation](WEEK4_IMPLEMENTATION.md)
+- [Changelog](CHANGELOG.md)
+- [Documentation Index](DOCUMENTATION_INDEX.md)
+- [Project Status](PROJECT_STATUS.md)
+- [Project Architecture](project_architecture.md)
+- [Data Sources](data_sources.md)

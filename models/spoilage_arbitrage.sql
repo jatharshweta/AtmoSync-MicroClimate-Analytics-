@@ -4,6 +4,9 @@ WITH sensor_readings AS (
     SELECT
         container_id,
         reading_timestamp,
+        temperature_c,
+        humidity_percent,
+        vibration_mm_s,
         prototype_condition,
         LEAD(reading_timestamp) OVER (
             PARTITION BY container_id
@@ -11,15 +14,17 @@ WITH sensor_readings AS (
         ) AS next_timestamp
     FROM {{ ref('stg_sensor_readings') }}
 ),
+
 exposure_intervals AS (
     SELECT
-        container_id,
+        *,
         CASE
             WHEN DATEDIFF('second', reading_timestamp, next_timestamp)
                  BETWEEN 1 AND 600
             THEN DATEDIFF('second', reading_timestamp, next_timestamp)
             ELSE 0
         END AS observed_seconds,
+
         CASE
             WHEN prototype_condition = 'CHECK_REQUIRED'
              AND DATEDIFF('second', reading_timestamp, next_timestamp)
@@ -29,63 +34,108 @@ exposure_intervals AS (
         END AS breach_seconds
     FROM sensor_readings
 ),
-exposure_summary AS (
-    SELECT
-        container_id,
-        SUM(observed_seconds) AS observed_seconds,
-        SUM(breach_seconds) AS breach_seconds
-    FROM exposure_intervals
-    GROUP BY container_id
-),
+
 container_metrics AS (
     SELECT
         container_id,
-        observed_seconds,
-        ROUND(observed_seconds / 60.0, 2) AS observed_monitoring_minutes,
-        ROUND(breach_seconds / 60.0, 2) AS out_of_range_exposure_minutes,
-        ROUND(100.0 * breach_seconds / NULLIF(observed_seconds, 0), 2)
-            AS condition_breach_percent
-    FROM exposure_summary
+        SUM(observed_seconds) AS observed_seconds,
+        SUM(breach_seconds) AS breach_seconds,
+        AVG(temperature_c) AS avg_temperature,
+        AVG(humidity_percent) AS avg_humidity,
+        AVG(vibration_mm_s) AS avg_vibration
+    FROM exposure_intervals
+    GROUP BY container_id
 ),
-container_risk AS (
+
+risk_scores AS (
     SELECT
-        c.*,
-        m.observed_monitoring_minutes,
-        m.out_of_range_exposure_minutes,
-        COALESCE(m.condition_breach_percent, 0) AS degradation_risk_score,
-        CASE
-            WHEN m.observed_seconds IS NULL OR m.observed_seconds = 0
-                THEN 'INSUFFICIENT DATA'
-            WHEN m.condition_breach_percent >= 50 THEN 'HIGH'
-            WHEN m.condition_breach_percent >= 20 THEN 'MEDIUM'
-            ELSE 'LOW'
-        END AS risk_level
-    FROM {{ ref('container_analytics') }} c
-    LEFT JOIN container_metrics m
-        ON c.container_id = m.container_id
+        *,
+        ROUND(
+            LEAST(100, GREATEST(0,
+                CASE
+                    WHEN avg_temperature BETWEEN 2 AND 8 THEN 0
+                    WHEN avg_temperature < 2 THEN (2 - avg_temperature) * 10
+                    ELSE (avg_temperature - 8) * 10
+                END
+            )), 2
+        ) AS temperature_risk_score,
+
+        ROUND(
+            LEAST(100, GREATEST(0,
+                CASE
+                    WHEN avg_humidity BETWEEN 80 AND 95 THEN 0
+                    WHEN avg_humidity < 30 THEN (80 - avg_humidity) * 2
+                    ELSE (avg_humidity - 95) * 2
+                END
+            )), 2
+        ) AS humidity_risk_score,
+
+        ROUND(
+            LEAST(100, GREATEST(0, COALESCE(avg_vibration, 0) * 20)),
+            2
+        ) AS vibration_risk_score,
+
+        ROUND(
+            100.0 * breach_seconds / NULLIF(observed_seconds, 0),
+            2
+        ) AS exposure_risk_score
+    FROM container_metrics
+),
+
+advanced_risk AS (
+    SELECT
+        *,
+        ROUND(
+            0.30 * temperature_risk_score
+            + 0.20 * humidity_risk_score
+            + 0.10 * vibration_risk_score
+            + 0.40 * COALESCE(exposure_risk_score, 0),
+            2
+        ) AS advanced_spoilage_risk_score
+    FROM risk_scores
 )
+
 SELECT
-    container_id,
-    total_readings,
-    avg_temperature,
-    avg_humidity,
-    avg_vibration,
-    check_required_count,
-    observed_monitoring_minutes,
-    out_of_range_exposure_minutes,
-    degradation_risk_score,
-    risk_level,
-    market_name AS recommended_market,
-    commodity,
-    price_per_kg,
-    distance_km,
+    c.container_id,
+    c.total_readings,
+    c.avg_temperature,
+    c.avg_humidity,
+    c.avg_vibration,
+    c.check_required_count,
+    ROUND(a.observed_seconds / 60.0, 2)
+        AS observed_monitoring_minutes,
+    ROUND(a.breach_seconds / 60.0, 2)
+        AS out_of_range_exposure_minutes,
+    a.temperature_risk_score,
+    a.humidity_risk_score,
+    a.vibration_risk_score,
+    a.exposure_risk_score,
+    a.advanced_spoilage_risk_score,
     CASE
-        WHEN risk_level = 'HIGH'
-            THEN 'URGENT REVIEW - Inspect container and evaluate rerouting'
-        WHEN risk_level = 'MEDIUM'
-            THEN 'MONITOR - Check container conditions frequently'
-        WHEN risk_level = 'INSUFFICIENT DATA'
+        WHEN a.observed_seconds IS NULL OR a.observed_seconds = 0
+            THEN 'INSUFFICIENT DATA'
+        WHEN a.advanced_spoilage_risk_score >= 75 THEN 'CRITICAL'
+        WHEN a.advanced_spoilage_risk_score >= 50 THEN 'HIGH'
+        WHEN a.advanced_spoilage_risk_score >= 25 THEN 'MEDIUM'
+        ELSE 'LOW'
+    END AS risk_level,
+    c.market_name AS recommended_market,
+    c.commodity,
+    c.price_per_kg,
+    c.distance_km,
+    CASE
+        WHEN a.observed_seconds IS NULL OR a.observed_seconds = 0
             THEN 'DATA CHECK - Insufficient monitoring history'
-        ELSE 'NORMAL - Continue monitoring'
+        WHEN a.advanced_spoilage_risk_score >= 75
+            THEN 'CRITICAL - Immediate inspection and rerouting evaluation'
+        WHEN a.advanced_spoilage_risk_score >= 50
+            THEN 'HIGH - Urgent container inspection required'
+        WHEN a.advanced_spoilage_risk_score >= 25
+            THEN 'MEDIUM - Increase monitoring frequency'
+        ELSE 'LOW - Continue normal monitoring'
     END AS recommendation
-FROM container_risk
+FROM {{ ref('container_analytics') }} c
+LEFT JOIN advanced_risk a
+    ON c.container_id = a.container_id
+
+

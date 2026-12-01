@@ -63,7 +63,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT DATA']
+                values: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT DATA']
       - name: recommendation
         data_tests:
           - not_null
@@ -79,7 +79,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT DATA']
+                values: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT DATA']
       - name: market_name
         data_tests:
           - not_null
@@ -129,7 +129,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT DATA']
+                values: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INSUFFICIENT DATA']
       - name: recommended_market
         data_tests:
           - not_null
@@ -270,3 +270,8 @@ seeds:
       - name: destination
         data_tests:
           - not_null
+
+
+
+
+
