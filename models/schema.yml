@@ -114,14 +114,9 @@ models:
               arguments:
                 values:
                   - 'URGENT - Review container before dispatch'
-                  - 'MONITOR - Evaluate dispatch conditions'
+                  - 'NOT RECOMMENDED - Negative net margin'
                   - 'RECOMMENDED - Highest estimated net margin'
-                  - 'ALTERNATIVE MARKET'
-
-  - name: container_rerouting_recommendations
-    description: "Highest-margin market recommendations for containers"
-    columns:
-      - name: container_id
+                  - 'ALTERNATIVE MARKET'      - name: container_id
         data_tests:
           - not_null
       - name: risk_level
@@ -148,10 +143,11 @@ models:
           - accepted_values:
               arguments:
                 values:
+                  - 'CRITICAL - HOLD DISPATCH AND INSPECT IMMEDIATELY'
+                  - 'DATA INSUFFICIENT - VERIFY SENSOR DATA BEFORE DISPATCH'
                   - 'URGENT INSPECTION - Review before dispatch'
                   - 'CAUTION - Verify container conditions before dispatch'
-                  - 'ROUTE REVIEW - Consider the highest-margin market'
-      - name: recommendation_generated_at
+                  - 'ROUTE REVIEW - Consider the highest-margin market'      - name: recommendation_generated_at
         data_tests:
           - not_null
 
@@ -270,8 +266,3 @@ seeds:
       - name: destination
         data_tests:
           - not_null
-
-
-
-
-

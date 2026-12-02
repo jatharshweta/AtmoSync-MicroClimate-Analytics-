@@ -130,3 +130,8 @@ report_path.write_text("\n".join(report_lines), encoding="utf-8")
 
 print("\nValidation report saved to:", report_path)
 
+
+# Return a failure exit code when data quality checks fail
+if (missing_count > 0 or invalid_count > 0
+        or duplicate_count > 0 or range_error_count > 0):
+    raise SystemExit(1)

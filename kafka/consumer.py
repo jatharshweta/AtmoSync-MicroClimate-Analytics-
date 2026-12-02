@@ -1,157 +1,135 @@
-
-import json
+﻿import json
 import tomllib
 from pathlib import Path
 from datetime import datetime
 
-from kafka import KafkaConsumer
+from kafka import KafkaConsumer, TopicPartition, OffsetAndMetadata
 import snowflake.connector
 
 
-# -----------------------------------------
-# 1. PROJECT CONFIGURATION
-# -----------------------------------------
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
 SECRETS_PATH = PROJECT_ROOT / ".streamlit" / "secrets.toml"
 
-with open(SECRETS_PATH, "rb") as f:
-    sf = tomllib.load(f)["snowflake"]
-
-
-# -----------------------------------------
-# 2. SNOWFLAKE OAUTH CONNECTION
-# -----------------------------------------
-
-params = {
-    "account": sf["account"],
-    "user": sf["user"],
-    "warehouse": sf["warehouse"],
-    "database": "ATMOSYNC_DB",
-    "schema": "RAW",
-    "authenticator": "OAUTH_AUTHORIZATION_CODE"
-}
-
-if sf.get("role"):
-    params["role"] = sf["role"]
-
-
-print("Connecting to Snowflake...")
-
-conn = snowflake.connector.connect(**params)
-cursor = conn.cursor()
-
-print("Snowflake OAuth connection successful!")
-
-
-# -----------------------------------------
-# 3. KAFKA CONSUMER CONFIGURATION
-# -----------------------------------------
-
-consumer = KafkaConsumer(
-    "sensor_readings",
-    bootstrap_servers="localhost:9092",
-    auto_offset_reset="earliest",
-    enable_auto_commit=False,
-    group_id="atmosync-snowflake-consumer",
-    value_deserializer=lambda x: json.loads(x.decode("utf-8"))
-)
-
-
-# -----------------------------------------
-# 4. SNOWFLAKE MERGE QUERY
-# -----------------------------------------
-
-insert_sql = """
-MERGE INTO ATMOSYNC_DB.RAW.SENSOR_READINGS AS target
-USING (
-    SELECT
-        %s::TIMESTAMP_NTZ AS reading_time,
-        %s AS container_id,
-        %s AS temperature_c,
-        %s AS humidity_percent,
-        %s AS vibration_mm_s,
-        %s AS sensor_status
-) AS source
-
-ON target."TIMESTAMP" = source.reading_time
-AND target.CONTAINER_ID = source.container_id
-
-WHEN NOT MATCHED THEN
-INSERT (
-    "TIMESTAMP",
-    CONTAINER_ID,
-    TEMPERATURE_C,
-    HUMIDITY_PERCENT,
-    VIBRATION_MM_S,
-    SENSOR_STATUS
-)
-VALUES (
-    source.reading_time,
-    source.container_id,
-    source.temperature_c,
-    source.humidity_percent,
-    source.vibration_mm_s,
-    source.sensor_status
-)
-"""
-
-
-# -----------------------------------------
-# 5. START CONSUMING KAFKA MESSAGES
-# -----------------------------------------
-
-print("\nAtmoSync Kafka-Snowflake Consumer Started!")
-print("Waiting for sensor readings...\n")
+consumer = None
+conn = None
+cursor = None
 
 try:
+    # Load Snowflake configuration
+    with open(SECRETS_PATH, "rb") as f:
+        sf = tomllib.load(f)["snowflake"]
+
+    # Snowflake OAuth connection
+    params = {
+        "account": sf["account"],
+        "user": sf["user"],
+        "warehouse": sf["warehouse"],
+        "database": "ATMOSYNC_DB",
+        "schema": "RAW",
+        "authenticator": "OAUTH_AUTHORIZATION_CODE",
+    }
+
+    if sf.get("role"):
+        params["role"] = sf["role"]
+
+    print("Connecting to Snowflake...")
+    conn = snowflake.connector.connect(**params)
+    cursor = conn.cursor()
+    print("Snowflake connection successful!")
+
+    # Kafka consumer
+    consumer = KafkaConsumer(
+        "sensor_readings",
+        bootstrap_servers="localhost:9092",
+        auto_offset_reset="earliest",
+        enable_auto_commit=False,
+        group_id="atmosync-snowflake-consumer",
+        value_deserializer=lambda x: json.loads(x.decode("utf-8")),
+    )
+
+    insert_sql = """
+    MERGE INTO ATMOSYNC_DB.RAW.SENSOR_READINGS AS target
+    USING (
+        SELECT
+            %s::TIMESTAMP_NTZ AS reading_time,
+            %s AS container_id,
+            %s AS temperature_c,
+            %s AS humidity_percent,
+            %s AS vibration_mm_s,
+            %s AS sensor_status
+    ) AS source
+    ON target."TIMESTAMP" = source.reading_time
+       AND target.CONTAINER_ID = source.container_id
+    WHEN NOT MATCHED THEN
+    INSERT (
+        "TIMESTAMP", CONTAINER_ID, TEMPERATURE_C,
+        HUMIDITY_PERCENT, VIBRATION_MM_S, SENSOR_STATUS
+    )
+    VALUES (
+        source.reading_time, source.container_id,
+        source.temperature_c, source.humidity_percent,
+        source.vibration_mm_s, source.sensor_status
+    )
+    """
+
+    print("AtmoSync Kafka-Snowflake Consumer Started!")
+    print("Waiting for sensor readings...")
+
     for message in consumer:
-
-        reading = message.value
-
         try:
-            timestamp = datetime.fromisoformat(
-                reading["timestamp"]
+            reading = message.value
+
+            required = [
+                "timestamp", "container_id", "temperature_c",
+                "humidity_percent", "vibration_mm_s", "sensor_status",
+            ]
+            missing = [key for key in required if key not in reading or reading[key] is None]
+            if missing:
+                raise ValueError("Missing fields: " + ", ".join(missing))
+
+            timestamp = datetime.fromisoformat(reading["timestamp"])
+            values = (
+                timestamp,
+                str(reading["container_id"]),
+                float(reading["temperature_c"]),
+                float(reading["humidity_percent"]),
+                float(reading["vibration_mm_s"]),
+                str(reading["sensor_status"]),
             )
 
-            cursor.execute(
-                insert_sql,
-                (
-                    timestamp,
-                    reading["container_id"],
-                    float(reading["temperature_c"]),
-                    float(reading["humidity_percent"]),
-                    float(reading["vibration_mm_s"]),
-                    reading["sensor_status"]
-                )
-            )
-
+            cursor.execute(insert_sql, values)
             conn.commit()
 
-            # Commit Kafka offset only after Snowflake succeeds
-            consumer.commit()
+            # Commit only this message's offset after Snowflake succeeds.
+            partition = TopicPartition(message.topic, message.partition)
+            offsets = {
+                partition: OffsetAndMetadata(message.offset + 1, "")
+            }
+            consumer.commit(offsets=offsets)
 
             print(
-                f"Saved to Snowflake: "
-                f"{reading['container_id']} | "
-                f"{reading['temperature_c']} °C | "
-                f"{reading['sensor_status']}"
+                f"Saved to Snowflake: {values[1]} | "
+                f"{values[2]} C | {values[5]}"
             )
 
         except Exception as exc:
             conn.rollback()
-
-            print("Failed to save reading:", exc)
+            print(f"Failed to process message at offset {message.offset}: {exc}")
             raise
 
-
 except KeyboardInterrupt:
-    print("\nConsumer stopped by user.")
+    print("Consumer stopped by user.")
+
+except Exception as exc:
+    print(f"Kafka-Snowflake pipeline failed: {exc}")
+    raise
 
 finally:
-    consumer.close()
-    cursor.close()
-    conn.close()
+    if consumer is not None:
+        consumer.close()
+    if cursor is not None:
+        cursor.close()
+    if conn is not None:
+        conn.close()
 
     print("Kafka and Snowflake connections closed.")

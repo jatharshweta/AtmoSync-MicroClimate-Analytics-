@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $ProjectDir = "D:\AtmoSync-Git\AtmoSync-MicroClimate-Analytics-"
 $LogDir = Join-Path $ProjectDir "logs"
@@ -10,19 +10,26 @@ $LogFile = Join-Path $LogDir (
 )
 
 Set-Location $ProjectDir
-
 Start-Transcript -Path $LogFile
 
 try {
-    Write-Host "Starting AtmoSync Automated Pipeline..."
+    Write-Host "Starting AtmoSync Automated Pipeline..." -ForegroundColor Cyan
 
+    Write-Host "`nSTEP 1: Validating sensor data..." -ForegroundColor Yellow
+    python scripts\validate_sensor_data.py
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Sensor data validation failed. dbt build was skipped."
+    }
+
+    Write-Host "`nSTEP 2: Running dbt build..." -ForegroundColor Yellow
     dbt build
 
     if ($LASTEXITCODE -ne 0) {
-        throw "dbt build failed"
+        throw "dbt build failed."
     }
 
-    Write-Host "AtmoSync Pipeline Completed Successfully."
+    Write-Host "`nAtmoSync Pipeline Completed Successfully." -ForegroundColor Green
 }
 catch {
     Write-Host "PIPELINE FAILED: $_" -ForegroundColor Red

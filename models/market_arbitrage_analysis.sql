@@ -114,6 +114,7 @@ SELECT
     estimated_spoilage_loss,
     total_operational_cost,
     net_arbitrage_margin,
+    net_arbitrage_margin AS estimated_net_margin,
     market_rank,
 
     ROUND(

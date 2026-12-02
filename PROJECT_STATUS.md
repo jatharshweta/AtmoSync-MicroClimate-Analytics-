@@ -1,84 +1,103 @@
-\# AtmoSync - Project Status
+﻿# AtmoSync - Project Status
 
+## Week 1 - Sensor Simulation and Streaming
 
+### Implemented
+- Python IoT sensor simulator
+- Two simulated transportation containers
+- Temperature, humidity and vibration readings
+- Sensor readings stored in CSV
+- Kafka topic: sensor_readings
+- Python Kafka Producer
+- Local Kafka message publishing
 
-\## Week 1
+### Pending
+- Final Kafka-to-Snowflake integration verification
 
-\- Python IoT Simulator
+## Week 2 - Data Warehousing and ELT
 
-\- Temperature, Humidity and Vibration Data
+### Implemented
+- Snowflake database configuration
+- RAW schema and sensor readings table
+- dbt Core with Snowflake adapter
+- dbt staging models
+- Container analytics models
+- Market price and route seed datasets
+- Data quality test configurations
+- dbt documentation and model lineage
 
-\- Two IoT Containers
+### Pending
+- Final verification of all dbt models against integrated data
 
-\- Kafka Topic and Producer
+## Week 3 - Analytics and Dashboard
 
-\- 20 Sensor Messages Generated
+### Implemented
+- Streamlit analytics dashboard
+- Overview and Analytics section
+- Container Monitoring section
+- Market Intelligence section
+- Interactive Plotly visualizations
+- Container-level analytics
+- Temperature analysis
+- Spoilage risk analysis
+- Market recommendations
 
+### Pending
+- Final dashboard integration with the complete data pipeline
 
+## Week 4 - Advanced Analytics and Automation
 
-\## Week 2
+### Implemented
+- Temperature risk scoring
+- Humidity risk scoring
+- Vibration risk scoring
+- Exposure risk scoring
+- Combined spoilage risk classification
+- Net arbitrage margin calculation
+- Estimated spoilage loss
+- Container rerouting recommendations
+- Sensor data validation script
+- Missing-value and duplicate detection
+- Numeric and sensor range validation
+- Sensor validation report generation
+- PowerShell pipeline script
+- Timestamp-based pipeline logging
+- Dashboard data quality summary
+- Dashboard UI improvements
 
-\- Snowflake Database
+### Pending
+- Complete Kafka-to-Snowflake integration
+- Final dbt and Snowflake integration
+- Complete pipeline integration
+- Final documentation updates
+- End-to-end testing
 
-\- RAW Sensor Data
+## Additional Improvements - Future Scope
 
-\- dbt Staging Models
+- Physical IoT sensor integration
+- Windows Task Scheduler configuration
+- Slack and Email notifications
+- Snowflake performance benchmarking
+- Apache Superset deployment
+- Live agricultural market-price integration
 
-\- Analytics Models
+## Project Assumptions and Limitations
 
-\- 33 Data Tests
+- Sensor readings are simulated prototype data.
+- No physical IoT sensors are connected.
+- Commodity prices and financial inputs use mock data.
+- Risk thresholds and spoilage percentages are prototype assumptions.
+- Risk scores are not scientifically validated food-safety predictions.
+- Automatic Kafka-to-Snowflake ingestion is not yet verified.
+- External notifications are not implemented.
+- Streamlit is the current dashboard interface.
 
-\- dbt Compile Successful
+## Overall Project Status
 
-\- dbt Documentation Generated
+Core analytics, sensor simulation, dashboard, validation
+and pipeline scripts have been developed.
 
-\- Model Lineage Verified
+Kafka-to-Snowflake integration, final data integration
+and end-to-end testing remain pending.
 
-
-
-\## Week 3
-
-\- Streamlit Dashboard
-
-\- Container Monitoring
-
-\- Market Intelligence
-
-\- Snowflake Analytics Integration
-
-\- Basic Spoilage Risk Analysis
-
-
-
-\## Week 4 - Pending
-
-\- Kafka to Snowflake Automation
-
-\- Apache Superset Dashboard
-
-\- Advanced Spoilage Calculation
-
-\- Net Arbitrage Margin
-
-\- dbt Scheduling
-
-\- Slack and Email Alerts
-
-\- Final End-to-End Testing
-
-
-
-Note: Sensor readings and commodity prices currently use mock data.
-
-## Additional Week 4 Progress
-
-- Sensor Data Validation Script
-- Missing Value Detection
-- Duplicate Record Detection
-- Numeric Value Validation
-- Sensor Range Validation
-- NaN and Infinity Detection
-- Sensor-wise Error Summary
-- Automatic Validation Report Generation
-
-Status: Implementation added; final testing pending.
+**Current Status: Development in Progress**

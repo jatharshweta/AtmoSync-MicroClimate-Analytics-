@@ -1,4 +1,4 @@
-import streamlit as st
+﻿import streamlit as st
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -94,9 +94,9 @@ def status_card(container_id, status, readings):
     if status == "CHECK REQUIRED":
         cls, icon, label = "status-warning", "!", "Attention required"
     elif status == "INVALID":
-        cls, icon, label = "status-invalid", "×", "Invalid sensor data"
+        cls, icon, label = "status-invalid", "Ãƒâ€”", "Invalid sensor data"
     else:
-        cls, icon, label = "status-success", "✓", "Within configured limits"
+        cls, icon, label = "status-success", "Ã¢Å“â€œ", "Within configured limits"
 
     st.markdown(
         f"""
@@ -150,6 +150,52 @@ def check_risk(row):
     if not VIB_MIN <= row["vibration_mm_s"] <= VIB_MAX:
         issues.append("Vibration out of range")
     return ", ".join(issues) if issues else "Normal"
+
+
+@st.cache_data(show_spinner=False)
+def get_sensor_quality(file_mtime):
+    if not SENSOR_PATH.exists():
+        return None
+
+    try:
+        raw = pd.read_csv(SENSOR_PATH)
+        required = [
+            "timestamp", "container_id", "temperature_c",
+            "humidity_percent", "vibration_mm_s", "sensor_status",
+        ]
+
+        missing_columns = [col for col in required if col not in raw.columns]
+        if missing_columns:
+            return {"error": "Missing columns: " + ", ".join(missing_columns)}
+
+        total = len(raw)
+        if total == 0:
+            return {"total": 0, "valid": 0, "invalid": 0, "duplicates": 0}
+
+        raw = raw.replace(r"^\s*$", pd.NA, regex=True)
+        invalid_mask = raw[required].isna().any(axis=1)
+
+        for col in ["temperature_c", "humidity_percent", "vibration_mm_s"]:
+            invalid_mask |= pd.to_numeric(raw[col], errors="coerce").isna()
+
+        invalid_mask |= pd.to_datetime(raw["timestamp"], errors="coerce").isna()
+
+        duplicate_mask = raw.duplicated(
+            subset=["timestamp", "container_id"], keep="first"
+        )
+
+        problem_mask = invalid_mask | duplicate_mask
+
+        return {
+            "total": total,
+            "valid": total - int(problem_mask.sum()),
+            "invalid": int(problem_mask.sum()),
+            "duplicates": int(duplicate_mask.sum()),
+        }
+
+    except Exception as exc:
+        return {"error": str(exc)}
+
 
 
 @st.cache_data(show_spinner=False)
@@ -256,7 +302,7 @@ with st.sidebar:
     st.markdown(
         """
         <div class="sidebar-brand">
-            <div class="brand-mark">A<span>°</span></div>
+            <div class="brand-mark">A<span>Ã‚Â°</span></div>
             <div>
                 <div class="brand-name">AtmoSync</div>
                 <div class="brand-caption">COLD CHAIN INTELLIGENCE</div>
@@ -271,9 +317,9 @@ with st.sidebar:
         "Navigation",
         ["Overview & Analytics", "Container Monitoring", "Market Intelligence"],
         format_func=lambda value: {
-            "Overview & Analytics": "◫  Overview & Analytics",
-            "Container Monitoring": "◉  Container Monitoring",
-            "Market Intelligence": "↗  Market Intelligence",
+            "Overview & Analytics": "Ã¢â€”Â«  Overview & Analytics",
+            "Container Monitoring": "Ã¢â€”â€°  Container Monitoring",
+            "Market Intelligence": "Ã¢â€ â€”  Market Intelligence",
         }[value],
         label_visibility="collapsed",
         key="dashboard_page",
@@ -282,9 +328,9 @@ with st.sidebar:
     st.markdown('<div class="sidebar-divider"></div><div class="sidebar-kicker">SENSOR THRESHOLDS</div>', unsafe_allow_html=True)
     st.markdown(
         """
-        <div class="threshold-row"><span>🌡 Temperature</span><strong>2–8 °C</strong></div>
-        <div class="threshold-row"><span>💧 Humidity</span><strong>80–95%</strong></div>
-        <div class="threshold-row"><span>〰 Vibration</span><strong>0.1–0.8 mm/s</strong></div>
+        <div class="threshold-row"><span>Ã°Å¸Å’Â¡ Temperature</span><strong>2Ã¢â‚¬â€œ8 Ã‚Â°C</strong></div>
+        <div class="threshold-row"><span>Ã°Å¸â€™Â§ Humidity</span><strong>80Ã¢â‚¬â€œ95%</strong></div>
+        <div class="threshold-row"><span>Ã£â‚¬Â° Vibration</span><strong>0.1Ã¢â‚¬â€œ0.8 mm/s</strong></div>
         <div class="sidebar-divider"></div>
         <div class="sidebar-note">
             <span class="note-dot"></span>
@@ -308,7 +354,7 @@ with header_left:
         unsafe_allow_html=True,
     )
 with header_right:
-    if st.button("↻  Refresh data", use_container_width=True):
+    if st.button("Ã¢â€ Â»  Refresh data", use_container_width=True):
         st.cache_data.clear()
         st.rerun()
 
@@ -355,7 +401,7 @@ if page == "Market Intelligence":
     market_df, market_error = load_market_data()
 
 # =====================================================
-# PAGE 1 — OVERVIEW
+# PAGE 1 Ã¢â‚¬â€ OVERVIEW
 # =====================================================
 if page == "Overview & Analytics":
     total_containers = filtered["container_id"].nunique()
@@ -365,18 +411,36 @@ if page == "Overview & Analytics":
     normal = total_readings - alerts
     alert_rate = (alerts / total_readings * 100) if total_readings else 0
 
-    section_heading("✦", "Operations overview", "A live-style summary of the selected sensor records")
+    quality = get_sensor_quality(sensor_mtime)
+
+    section_heading("DATA", "Data quality summary", "Quality checks on the original sensor CSV")
+
+    if quality is not None:
+        if "error" in quality:
+            st.warning(quality["error"])
+        else:
+            q1, q2, q3, q4 = st.columns(4)
+            with q1:
+                kpi_card("DATA", "TOTAL RECORDS", f'{quality["total"]:,}', "Original CSV records", "blue")
+            with q2:
+                kpi_card("?", "VALID RECORDS", f'{quality["valid"]:,}', "Passed basic quality checks", "cyan")
+            with q3:
+                kpi_card("!", "INVALID RECORDS", f'{quality["invalid"]:,}', "Missing, invalid or duplicate rows", "rose")
+            with q4:
+                kpi_card("?", "DUPLICATES", f'{quality["duplicates"]:,}', "Repeated timestamp/container pairs", "violet")
+
+    section_heading("Ã¢Å“Â¦", "Operations overview", "A live-style summary of the selected sensor records")
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        kpi_card("▦", "CONTAINERS", total_containers, "Unique containers in view", "blue")
+        kpi_card("Ã¢â€“Â¦", "CONTAINERS", total_containers, "Unique containers in view", "blue")
     with c2:
         kpi_card("DATA", "SENSOR READINGS", f"{total_readings:,}", "Available sensor records", "cyan")
     with c3:
-        kpi_card("🌡", "AVERAGE TEMPERATURE", f"{avg_temp:.2f} °C", "Across selected readings", "violet")
+        kpi_card("Ã°Å¸Å’Â¡", "AVERAGE TEMPERATURE", f"{avg_temp:.2f} Ã‚Â°C", "Across selected readings", "violet")
     with c4:
         kpi_card("!", "ALERT READINGS", f"{alerts:,}", f"{alert_rate:.1f}% of selected readings", "rose")
 
-    section_heading("◉", "Container health", "Status based on the configured prototype thresholds")
+    section_heading("Ã¢â€”â€°", "Container health", "Status based on the configured prototype thresholds")
     container_groups = list(filtered.groupby("container_id"))
     cards = st.columns(min(max(len(container_groups), 1), 3))
     for index, (container_id, group) in enumerate(container_groups):
@@ -393,7 +457,7 @@ if page == "Overview & Analytics":
             markers=True, color_discrete_sequence=["#39C6C8", "#5D8FF0", "#A78BFA"],
         )
         fig.add_hrect(y0=TEMP_MIN, y1=TEMP_MAX, fillcolor="#39C6C8", opacity=0.08, line_width=0)
-        fig.update_layout(yaxis_title="Temperature (°C)", xaxis_title="")
+        fig.update_layout(yaxis_title="Temperature (Ã‚Â°C)", xaxis_title="")
         st.plotly_chart(chart_layout(fig, 350), use_container_width=True)
 
     with summary_col:
@@ -411,7 +475,21 @@ if page == "Overview & Analytics":
             unsafe_allow_html=True,
         )
 
-    section_heading("⚑", "Risk analysis & alerts", "Sensor records outside one or more configured limits")
+    section_heading("Ã¢Å¡â€˜", "Risk analysis & alerts", "Sensor records outside one or more configured limits")
+
+    # Sensor-wise alert counts for the currently selected filters
+    temperature_alerts = int((~filtered["temperature_c"].between(TEMP_MIN, TEMP_MAX)).sum())
+    humidity_alerts = int((~filtered["humidity_percent"].between(HUM_MIN, HUM_MAX)).sum())
+    vibration_alerts = int((~filtered["vibration_mm_s"].between(VIB_MIN, VIB_MAX)).sum())
+
+    alert_col1, alert_col2, alert_col3 = st.columns(3)
+    with alert_col1:
+        kpi_card("T", "TEMPERATURE ALERTS", temperature_alerts, "Outside 2â€“8 Â°C prototype range", "rose")
+    with alert_col2:
+        kpi_card("H", "HUMIDITY ALERTS", humidity_alerts, "Outside 80â€“95% prototype range", "violet")
+    with alert_col3:
+        kpi_card("V", "VIBRATION ALERTS", vibration_alerts, "Outside 0.1â€“0.8 mm/s prototype range", "cyan")
+
     alert_df = filtered[filtered["Risk Details"] != "Normal"].copy()
     if alert_df.empty:
         st.success("All displayed sensor readings are within configured limits.")
@@ -425,7 +503,7 @@ if page == "Overview & Analytics":
             use_container_width=True, hide_index=True,
         )
 
-    section_heading("↗", "Market intelligence snapshot", "Summary returned by the Snowflake dbt analytics model")
+    section_heading("Ã¢â€ â€”", "Market intelligence snapshot", "Summary returned by the Snowflake dbt analytics model")
     if market_error:
         st.info("Market snapshot is unavailable. " + market_error)
     elif market_df.empty:
@@ -440,22 +518,22 @@ if page == "Overview & Analytics":
             price = safe_number(selected_market["PRICE_PER_KG"]).mean()
             m1, m2, m3 = st.columns(3)
             with m1:
-                kpi_card("▣", "DBT RESULT ROWS", len(selected_market), "Rows returned by analytics model", "blue")
+                kpi_card("Ã¢â€“Â£", "DBT RESULT ROWS", len(selected_market), "Rows returned by analytics model", "blue")
             with m2:
-                kpi_card("₹", "AVERAGE MOCK PRICE", f"₹{price:.2f}/kg" if pd.notna(price) else "—", "Illustrative market-price data", "violet")
+                kpi_card("Ã¢â€šÂ¹", "AVERAGE MOCK PRICE", f"Ã¢â€šÂ¹{price:.2f}/kg" if pd.notna(price) else "Ã¢â‚¬â€", "Illustrative market-price data", "violet")
             with m3:
                 high_count = int((selected_market["RISK_LEVEL"].astype(str).str.upper() == "HIGH").sum())
                 kpi_card("!", "HIGH-RISK ROWS", high_count, "Model risk labels", "rose")
 
 
 # =====================================================
-# PAGE 2 — CONTAINER MONITORING
+# PAGE 2 Ã¢â‚¬â€ CONTAINER MONITORING
 # =====================================================
 elif page == "Container Monitoring":
-    section_heading("◉", "Container monitoring", "Inspect sensor readings, trends and threshold breaches")
+    section_heading("Ã¢â€”â€°", "Container monitoring", "Inspect sensor readings, trends and threshold breaches")
 
     metric_labels = {
-        "Temperature (°C)": "temperature_c",
+        "Temperature (Ã‚Â°C)": "temperature_c",
         "Humidity (%)": "humidity_percent",
         "Vibration (mm/s)": "vibration_mm_s",
     }
@@ -463,7 +541,7 @@ elif page == "Container Monitoring":
     metric_col = metric_labels[chosen_metric]
     chart_df = filtered.sort_values("timestamp")
 
-    section_heading("DATA", f"{chosen_metric} trend", "Interactive time-series view Â· hover to inspect readings")
+    section_heading("DATA", f"{chosen_metric} trend", "Interactive time-series view Ãƒâ€šÃ‚Â· hover to inspect readings")
     fig = px.line(
         chart_df, x="timestamp", y=metric_col, color="container_id",
         markers=True, color_discrete_sequence=["#39C6C8", "#5D8FF0", "#A78BFA"],
@@ -478,8 +556,8 @@ elif page == "Container Monitoring":
     fig.add_hrect(y0=lower, y1=upper, fillcolor="#39C6C8", opacity=0.08, line_width=0)
     st.plotly_chart(chart_layout(fig, 390), use_container_width=True)
 
-    section_heading("▤", "Sensor data explorer", "Search, sort and export the filtered records")
-    search_text = st.text_input("Search records", placeholder="Search container, status or risk detail…")
+    section_heading("Ã¢â€“Â¤", "Sensor data explorer", "Search, sort and export the filtered records")
+    search_text = st.text_input("Search records", placeholder="Search container, status or risk detailÃ¢â‚¬Â¦")
     table_df = filtered.copy()
     if search_text:
         mask = table_df.astype(str).apply(
@@ -496,20 +574,20 @@ elif page == "Container Monitoring":
     table_df = table_df.sort_values(sort_column, ascending=sort_ascending)
     st.dataframe(table_df, use_container_width=True, hide_index=True)
     st.download_button(
-        "⬇  Download sensor data (CSV)",
+        "Ã¢Â¬â€¡  Download sensor data (CSV)",
         data=table_df.to_csv(index=False).encode("utf-8"),
         file_name="atmosync_sensor_data.csv",
         mime="text/csv",
     )
 
-    section_heading("⚑", "Threshold alerts", "Only readings that breach configured prototype limits")
+    section_heading("Ã¢Å¡â€˜", "Threshold alerts", "Only readings that breach configured prototype limits")
     alert_df = filtered[filtered["Risk Details"] != "Normal"]
     if alert_df.empty:
         st.success("No alert readings in the current filter.")
     else:
         st.dataframe(alert_df, use_container_width=True, hide_index=True)
 
-    section_heading("◫", "Sensor trends", "Compare temperature, humidity and vibration")
+    section_heading("Ã¢â€”Â«", "Sensor trends", "Compare temperature, humidity and vibration")
     trend = filtered.sort_values("timestamp")
     col_a, col_b = st.columns(2)
     with col_a:
@@ -517,7 +595,7 @@ elif page == "Container Monitoring":
             trend, x="timestamp", y="temperature_c", color="container_id",
             color_discrete_sequence=["#39C6C8", "#5D8FF0"],
         )
-        fig_temp.update_layout(xaxis_title="", yaxis_title="Temperature (°C)")
+        fig_temp.update_layout(xaxis_title="", yaxis_title="Temperature (Ã‚Â°C)")
         st.plotly_chart(chart_layout(fig_temp, 270), use_container_width=True)
     with col_b:
         fig_hum = px.line(
@@ -536,10 +614,10 @@ elif page == "Container Monitoring":
 
 
 # =====================================================
-# PAGE 3 — MARKET INTELLIGENCE
+# PAGE 3 Ã¢â‚¬â€ MARKET INTELLIGENCE
 # =====================================================
 else:
-    section_heading("↗", "Spoilage arbitrage & market analysis", "Container risk labels and illustrative market recommendations from the dbt model")
+    section_heading("Ã¢â€ â€”", "Spoilage arbitrage & market analysis", "Container risk labels and illustrative market recommendations from the dbt model")
 
     if market_error:
         st.error("Unable to retrieve Snowflake market analytics.")
@@ -562,16 +640,16 @@ else:
             avg_price = safe_number(view_market["PRICE_PER_KG"]).mean()
             col_a, col_b, col_c = st.columns(3)
             with col_a:
-                kpi_card("▣", "ANALYTICS ROWS", len(view_market), "Rows in current result", "blue")
+                kpi_card("Ã¢â€“Â£", "ANALYTICS ROWS", len(view_market), "Rows in current result", "blue")
             with col_b:
                 kpi_card("!", "HIGH-RISK ROWS", high_risk, "Based on dbt model labels", "rose")
             with col_c:
-                kpi_card("₹", "AVERAGE MOCK PRICE", f"₹{avg_price:.2f}/kg" if pd.notna(avg_price) else "—", "Illustrative commodity price", "violet")
+                kpi_card("Ã¢â€šÂ¹", "AVERAGE MOCK PRICE", f"Ã¢â€šÂ¹{avg_price:.2f}/kg" if pd.notna(avg_price) else "Ã¢â‚¬â€", "Illustrative commodity price", "violet")
 
-            section_heading("▤", "Market analysis table", "Results returned by the Snowflake dbt model")
+            section_heading("Ã¢â€“Â¤", "Market analysis table", "Results returned by the Snowflake dbt model")
             st.dataframe(view_market, use_container_width=True, hide_index=True)
 
-            section_heading("₹", "Price comparison", "Illustrative mock market prices · not live market quotes")
+            section_heading("Ã¢â€šÂ¹", "Price comparison", "Illustrative mock market prices Ã‚Â· not live market quotes")
             price_df = view_market.copy()
             price_df["PRICE_PER_KG"] = pd.to_numeric(
                 price_df["PRICE_PER_KG"], errors="coerce"
@@ -612,30 +690,30 @@ else:
             )
             st.plotly_chart(chart_layout(fig, 400), use_container_width=True)
 
-            section_heading("⌖", "Container recommendations", "Recommendation details returned by the analytics model")
+            section_heading("Ã¢Å’â€“", "Container recommendations", "Recommendation details returned by the analytics model")
             for _, row in view_market.iterrows():
                 risk = str(row.get("RISK_LEVEL", "UNKNOWN")).upper()
                 risk_class, risk_icon = (
                     ("risk-high", "!") if risk == "HIGH" else
-                    ("risk-medium", "◈") if risk == "MEDIUM" else
-                    ("risk-low", "✓") if risk == "LOW" else
-                    ("risk-neutral", "•")
+                    ("risk-medium", "Ã¢â€”Ë†") if risk == "MEDIUM" else
+                    ("risk-low", "Ã¢Å“â€œ") if risk == "LOW" else
+                    ("risk-neutral", "Ã¢â‚¬Â¢")
                 )
                 price = pd.to_numeric(pd.Series([row.get("PRICE_PER_KG")]), errors="coerce").iloc[0]
                 distance = pd.to_numeric(pd.Series([row.get("DISTANCE_KM")]), errors="coerce").iloc[0]
-                price_text = f"₹{price:.2f}/kg" if pd.notna(price) else "—"
-                distance_text = f"{distance:.0f} km" if pd.notna(distance) else "—"
+                price_text = f"Ã¢â€šÂ¹{price:.2f}/kg" if pd.notna(price) else "Ã¢â‚¬â€"
+                distance_text = f"{distance:.0f} km" if pd.notna(distance) else "Ã¢â‚¬â€"
 
                 st.markdown(
                     f"""
                     <div class="recommendation-card {risk_class}">
                         <div class="recommendation-top">
-                            <strong>{escape(str(row.get('CONTAINER_ID', '—')))}</strong>
+                            <strong>{escape(str(row.get('CONTAINER_ID', 'Ã¢â‚¬â€')))}</strong>
                             <span>{risk_icon} &nbsp; {escape(risk)} RISK</span>
                         </div>
                         <div class="recommendation-details">
-                            <div><small>RECOMMENDED MARKET</small><strong>{escape(str(row.get('RECOMMENDED_MARKET', '—')))}</strong></div>
-                            <div><small>COMMODITY</small><strong>{escape(str(row.get('COMMODITY', '—')))}</strong></div>
+                            <div><small>RECOMMENDED MARKET</small><strong>{escape(str(row.get('RECOMMENDED_MARKET', 'Ã¢â‚¬â€')))}</strong></div>
+                            <div><small>COMMODITY</small><strong>{escape(str(row.get('COMMODITY', 'Ã¢â‚¬â€')))}</strong></div>
                             <div><small>ILLUSTRATIVE PRICE</small><strong>{price_text}</strong></div>
                             <div><small>DISTANCE</small><strong>{distance_text}</strong></div>
                         </div>
@@ -650,7 +728,7 @@ else:
                 "prototype thresholds and are not scientifically validated spoilage predictions."
             )
             st.download_button(
-                "⬇  Download market analysis (CSV)",
+                "Ã¢Â¬â€¡  Download market analysis (CSV)",
                 data=view_market.to_csv(index=False).encode("utf-8"),
                 file_name="atmosync_market_analysis.csv",
                 mime="text/csv",
@@ -662,12 +740,11 @@ st.markdown(
     <div class="footer">
         <div class="footer-brand"><span class="footer-mark">A+</span> AtmoSync</div>
         <div class="footer-subtitle">SMART COLD CHAIN ANALYTICS</div>
-        <div class="footer-line">Micro-climate monitoring · Data analytics · Market intelligence</div>
-        <div class="footer-disclaimer">Prototype dashboard · Market values are illustrative where indicated</div>
+        <div class="footer-line">Micro-climate monitoring Ã‚Â· Data analytics Ã‚Â· Market intelligence</div>
+        <div class="footer-disclaimer">Prototype dashboard Ã‚Â· Market values are illustrative where indicated</div>
     </div>
     """,
     unsafe_allow_html=True,
 )
-
 
 
