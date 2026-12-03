@@ -1,5 +1,4 @@
-
-version: 2
+﻿version: 2
 
 models:
   - name: stg_sensor_readings
@@ -101,12 +100,30 @@ models:
       - name: estimated_transport_cost
         data_tests:
           - not_null
+      - name: estimated_spoilage_loss
+        data_tests:
+          - not_null
+      - name: total_operational_cost
+        data_tests:
+          - not_null
+      - name: net_arbitrage_margin
+        data_tests:
+          - not_null
       - name: estimated_net_margin
+        data_tests:
+          - not_null
+      - name: net_margin_percentage
         data_tests:
           - not_null
       - name: market_rank
         data_tests:
           - not_null
+      - name: profitability_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['REVIEW REQUIRED', 'PROFITABLE', 'NOT PROFITABLE']
       - name: market_recommendation
         data_tests:
           - not_null
@@ -116,7 +133,12 @@ models:
                   - 'URGENT - Review container before dispatch'
                   - 'NOT RECOMMENDED - Negative net margin'
                   - 'RECOMMENDED - Highest estimated net margin'
-                  - 'ALTERNATIVE MARKET'      - name: container_id
+                  - 'ALTERNATIVE MARKET'
+
+  - name: container_rerouting_recommendations
+    description: "Container-level market and rerouting recommendations"
+    columns:
+      - name: container_id
         data_tests:
           - not_null
       - name: risk_level
@@ -129,6 +151,12 @@ models:
         data_tests:
           - not_null
       - name: commodity
+        data_tests:
+          - not_null
+      - name: price_per_kg
+        data_tests:
+          - not_null
+      - name: distance_km
         data_tests:
           - not_null
       - name: estimated_transport_cost
@@ -147,7 +175,8 @@ models:
                   - 'DATA INSUFFICIENT - VERIFY SENSOR DATA BEFORE DISPATCH'
                   - 'URGENT INSPECTION - Review before dispatch'
                   - 'CAUTION - Verify container conditions before dispatch'
-                  - 'ROUTE REVIEW - Consider the highest-margin market'      - name: recommendation_generated_at
+                  - 'ROUTE REVIEW - Consider the highest-margin market'
+      - name: recommendation_generated_at
         data_tests:
           - not_null
 

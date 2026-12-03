@@ -1,5 +1,4 @@
-
-{{ config(materialized='table') }}
+﻿{{ config(materialized='table') }}
 
 WITH ranked_options AS (
     SELECT
@@ -12,16 +11,19 @@ WITH ranked_options AS (
         estimated_transport_cost,
         estimated_net_margin,
         market_rank,
-        market_recommendation
+        market_recommendation,
+        profitability_status,
+        ROW_NUMBER() OVER (
+            PARTITION BY container_id, commodity
+            ORDER BY market_rank ASC, estimated_net_margin DESC
+        ) AS recommendation_rank
     FROM {{ ref('market_arbitrage_analysis') }}
 ),
-
 best_market AS (
     SELECT *
     FROM ranked_options
-    WHERE market_rank = 1
+    WHERE recommendation_rank = 1
 )
-
 SELECT
     container_id,
     risk_level,
@@ -31,23 +33,19 @@ SELECT
     distance_km,
     estimated_transport_cost,
     estimated_net_margin,
-
-       CASE
+    profitability_status,
+    CASE
         WHEN risk_level = 'CRITICAL'
             THEN 'CRITICAL - HOLD DISPATCH AND INSPECT IMMEDIATELY'
-
         WHEN risk_level = 'INSUFFICIENT DATA'
             THEN 'DATA INSUFFICIENT - VERIFY SENSOR DATA BEFORE DISPATCH'
-
         WHEN risk_level = 'HIGH'
             THEN 'URGENT INSPECTION - Review before dispatch'
-
         WHEN risk_level = 'MEDIUM'
             THEN 'CAUTION - Verify container conditions before dispatch'
-
+        WHEN estimated_net_margin <= 0
+            THEN 'NOT RECOMMENDED - Negative net margin'
         ELSE 'ROUTE REVIEW - Consider the highest-margin market'
     END AS rerouting_action,
-
     CURRENT_TIMESTAMP() AS recommendation_generated_at
-
 FROM best_market
