@@ -617,33 +617,110 @@ elif page == "Container Monitoring":
     else:
         st.dataframe(alert_df, use_container_width=True, hide_index=True)
 
-    section_heading("◫", "Sensor trends", "Compare temperature, humidity and vibration")
-    trend = filtered.sort_values("timestamp")
-    col_a, col_b = st.columns(2)
-    with col_a:
-        fig_temp = px.line(
-            trend, x="timestamp", y="temperature_c", color="container_id",
-            color_discrete_sequence=["#39C6C8", "#5D8FF0"],
-        )
-        fig_temp.update_layout(xaxis_title="", yaxis_title="Temperature (°C)")
-        st.plotly_chart(chart_layout(fig_temp, 270), use_container_width=True)
-    with col_b:
-        fig_hum = px.line(
-            trend, x="timestamp", y="humidity_percent", color="container_id",
-            color_discrete_sequence=["#A78BFA", "#39C6C8"],
-        )
-        fig_hum.update_layout(xaxis_title="", yaxis_title="Humidity (%)")
-        st.plotly_chart(chart_layout(fig_hum, 270), use_container_width=True)
-
-    fig_vib = px.line(
-        trend, x="timestamp", y="vibration_mm_s", color="container_id",
-        color_discrete_sequence=["#E7AE58", "#5D8FF0"],
+    section_heading(
+        "◫",
+        "Sensor Trends & Pattern Analysis",
+        "Compare actual sensor readings with 3-reading moving averages"
     )
-    fig_vib.update_layout(xaxis_title="", yaxis_title="Vibration (mm/s)")
-    st.plotly_chart(chart_layout(fig_vib, 270), use_container_width=True)
 
+    trend = filtered.sort_values("timestamp").copy()
+
+    trend_metrics = [
+        ("temperature_c", "Temperature (°C)"),
+        ("humidity_percent", "Humidity (%)"),
+        ("vibration_mm_s", "Vibration (mm/s)"),
+    ]
+
+    for metric, metric_label in trend_metrics:
+        trend[f"{metric}_average"] = (
+            trend.groupby("container_id")[metric]
+            .transform(
+                lambda values: values.rolling(
+                    window=3, min_periods=1
+                ).mean()
+            )
+        )
+
+        plot_data = trend.melt(
+            id_vars=["timestamp", "container_id"],
+            value_vars=[metric, f"{metric}_average"],
+            var_name="series_type",
+            value_name="reading",
+        )
+
+        plot_data["series_type"] = plot_data["series_type"].map({
+            metric: "Actual readings",
+            f"{metric}_average": "3-reading average",
+        })
+
+        fig = px.line(
+            plot_data,
+            x="timestamp",
+            y="reading",
+            color="container_id",
+            line_dash="series_type",
+            markers=True,
+            labels={
+                "timestamp": "Time",
+                "reading": metric_label,
+                "container_id": "Container",
+                "series_type": "Trend type",
+            },
+        )
+
+        st.plotly_chart(
+            chart_layout(fig, 320),
+            use_container_width=True,
+        )
 
 # =====================================================
+    section_heading(
+        "!",
+        "Container-wise Risk Alert Trend",
+        "Percentage of readings requiring attention across the latest 3 readings"
+    )
+
+    risk_trend = filtered.sort_values(
+        ["container_id", "timestamp"]
+    ).copy()
+
+    risk_trend["alert_flag"] = (
+        risk_trend["Calculated Status"] == "CHECK REQUIRED"
+    ).astype(int)
+
+    risk_trend["risk_alert_rate"] = (
+        risk_trend.groupby("container_id")["alert_flag"]
+        .transform(
+            lambda values: values.rolling(
+                window=3, min_periods=1
+            ).mean() * 100
+        )
+    )
+
+    fig_risk = px.line(
+        risk_trend,
+        x="timestamp",
+        y="risk_alert_rate",
+        color="container_id",
+        markers=True,
+        labels={
+            "timestamp": "Time",
+            "risk_alert_rate": "Alert rate (%)",
+            "container_id": "Container",
+        },
+    )
+
+    fig_risk.update_layout(
+        yaxis_title="Risk alert rate (%)",
+        yaxis_range=[0, 100],
+        xaxis_title="",
+    )
+
+    st.plotly_chart(
+        chart_layout(fig_risk, 320),
+        use_container_width=True,
+    )
+
 # PAGE 3 - MARKET INTELLIGENCE
 # =====================================================
 else:
@@ -1057,6 +1134,90 @@ else:
                         unsafe_allow_html=True,
                     )
 
+                # ---------------- COMMODITY BUSINESS INSIGHTS ----------------
+                section_heading(
+                    "BI",
+                    "Commodity-wise Business Performance",
+                    "Compare pricing, profitability and market opportunities by commodity"
+                )
+
+                business_data = filtered_market.copy()
+
+                business_data["BUSINESS_PRICE"] = pd.to_numeric(
+                    business_data["PRICE_PER_KG"],
+                    errors="coerce",
+                )
+
+                business_data["BUSINESS_MARGIN"] = pd.to_numeric(
+                    business_data[margin_column],
+                    errors="coerce",
+                )
+
+                commodity_insights = (
+                    business_data.groupby("COMMODITY", dropna=False)
+                    .agg(
+                        average_price=("BUSINESS_PRICE", "mean"),
+                        best_net_margin=("BUSINESS_MARGIN", "max"),
+                        profitable_options=(
+                            "PROFITABILITY_STATUS",
+                            lambda values: (
+                                values.astype(str).str.upper() == "PROFITABLE"
+                            ).sum(),
+                        ),
+                        market_options=("MARKET_NAME", "nunique"),
+                    )
+                    .reset_index()
+                )
+
+                commodity_insights["COMMODITY"] = (
+                    commodity_insights["COMMODITY"]
+                    .fillna("Unknown")
+                    .astype(str)
+                )
+
+                st.dataframe(
+                    commodity_insights,
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+                valid_commodity_insights = commodity_insights.dropna(
+                    subset=["best_net_margin"]
+                )
+
+                if not valid_commodity_insights.empty:
+                    fig_commodity = px.bar(
+                        valid_commodity_insights,
+                        x="COMMODITY",
+                        y="best_net_margin",
+                        color="COMMODITY",
+                        hover_data=[
+                            "average_price",
+                            "profitable_options",
+                            "market_options",
+                        ],
+                        labels={
+                            "COMMODITY": "Commodity",
+                            "best_net_margin": "Best net margin (INR)",
+                            "average_price": "Average price (INR/kg)",
+                            "profitable_options": "Profitable options",
+                            "market_options": "Market options",
+                        },
+                    )
+
+                    fig_commodity.add_hline(
+                        y=0,
+                        line_dash="dash",
+                        line_color="#F07883",
+                    )
+
+                    st.plotly_chart(
+                        chart_layout(fig_commodity, 350),
+                        use_container_width=True,
+                    )
+                else:
+                    st.info("No valid commodity margin values are available.")
+
                 # ---------------- DOWNLOAD ----------------
                 st.caption(
                     "Market prices and financial estimates are illustrative prototype "
@@ -1083,6 +1244,9 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+
 
 
 
