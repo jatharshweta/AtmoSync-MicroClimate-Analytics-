@@ -1,5 +1,6 @@
-﻿import json
-import tomllib
+﻿
+import json
+import yaml
 from pathlib import Path
 from datetime import datetime
 
@@ -8,18 +9,38 @@ import snowflake.connector
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SECRETS_PATH = PROJECT_ROOT / ".streamlit" / "secrets.toml"
+DBT_PROFILE_PATH = Path.home() / ".dbt" / "profiles.yml"
 
 consumer = None
 conn = None
 cursor = None
 
 try:
-    # Load Snowflake configuration
-    with open(SECRETS_PATH, "rb") as f:
-        sf = tomllib.load(f)["snowflake"]
+    # Load Snowflake configuration from dbt profile
+    if not DBT_PROFILE_PATH.exists():
+        raise FileNotFoundError(
+            f"dbt profile not found: {DBT_PROFILE_PATH}"
+        )
 
-    # Snowflake OAuth connection
+    with open(DBT_PROFILE_PATH, "r", encoding="utf-8") as file:
+        profiles = yaml.safe_load(file)
+
+    profile = profiles["atmosync_dbt"]
+    target = profile.get("target", "dev")
+    sf = profile["outputs"][target]
+
+    required_settings = ["account", "user", "warehouse"]
+    missing = [
+        key for key in required_settings
+        if not sf.get(key)
+    ]
+
+    if missing:
+        raise ValueError(
+            "Missing Snowflake settings: " + ", ".join(missing)
+        )
+
+    # Snowflake local OAuth authentication
     params = {
         "account": sf["account"],
         "user": sf["user"],
@@ -32,9 +53,10 @@ try:
     if sf.get("role"):
         params["role"] = sf["role"]
 
-    print("Connecting to Snowflake...")
+    print("Connecting to Snowflake using local OAuth...")
     conn = snowflake.connector.connect(**params)
     cursor = conn.cursor()
+
     print("Snowflake connection successful!")
 
     # Kafka consumer
@@ -44,7 +66,9 @@ try:
         auto_offset_reset="earliest",
         enable_auto_commit=False,
         group_id="atmosync-snowflake-consumer",
-        value_deserializer=lambda x: json.loads(x.decode("utf-8")),
+        value_deserializer=lambda x: json.loads(
+            x.decode("utf-8")
+        ),
     )
 
     insert_sql = """
@@ -80,14 +104,28 @@ try:
             reading = message.value
 
             required = [
-                "timestamp", "container_id", "temperature_c",
-                "humidity_percent", "vibration_mm_s", "sensor_status",
+                "timestamp",
+                "container_id",
+                "temperature_c",
+                "humidity_percent",
+                "vibration_mm_s",
+                "sensor_status",
             ]
-            missing = [key for key in required if key not in reading or reading[key] is None]
-            if missing:
-                raise ValueError("Missing fields: " + ", ".join(missing))
 
-            timestamp = datetime.fromisoformat(reading["timestamp"])
+            missing = [
+                key for key in required
+                if key not in reading or reading[key] is None
+            ]
+
+            if missing:
+                raise ValueError(
+                    "Missing fields: " + ", ".join(missing)
+                )
+
+            timestamp = datetime.fromisoformat(
+                reading["timestamp"]
+            )
+
             values = (
                 timestamp,
                 str(reading["container_id"]),
@@ -100,11 +138,18 @@ try:
             cursor.execute(insert_sql, values)
             conn.commit()
 
-            # Commit only this message's offset after Snowflake succeeds.
-            partition = TopicPartition(message.topic, message.partition)
+            # Commit Kafka offset only after Snowflake succeeds
+            partition = TopicPartition(
+                message.topic,
+                message.partition
+            )
+
             offsets = {
-                partition: OffsetAndMetadata(message.offset + 1, "")
+                partition: OffsetAndMetadata(
+                    message.offset + 1, ""
+                )
             }
+
             consumer.commit(offsets=offsets)
 
             print(
@@ -114,7 +159,10 @@ try:
 
         except Exception as exc:
             conn.rollback()
-            print(f"Failed to process message at offset {message.offset}: {exc}")
+            print(
+                f"Failed to process message "
+                f"at offset {message.offset}: {exc}"
+            )
             raise
 
 except KeyboardInterrupt:
@@ -127,8 +175,10 @@ except Exception as exc:
 finally:
     if consumer is not None:
         consumer.close()
+
     if cursor is not None:
         cursor.close()
+
     if conn is not None:
         conn.close()
 
