@@ -4,9 +4,22 @@ import random
 import time
 from datetime import datetime
 
-CONTAINERS = ["CONT_001", "CONT_002"]
+CONTAINERS = {
+    "CONT_001": {
+        "temperature": (10, 12),
+        "humidity": (96, 99),
+        "vibration": (0.9, 1.2)
+    },
+    "CONT_002": {
+        "temperature": (4, 6),
+        "humidity": (85, 92),
+        "vibration": (0.2, 0.5)
+    }
+}
+
 OUTPUT_FILE = "sensor_readings.csv"
 INTERVAL_SECONDS = 5
+
 
 def validate_reading(reading):
     if not (2 <= reading["temperature_c"] <= 8):
@@ -31,6 +44,8 @@ fieldnames = [
 ]
 
 print("AtmoSync Continuous IoT Simulator Started!")
+print("CONT_001: HIGH RISK")
+print("CONT_002: SAFE")
 print("Press CTRL+C to stop.")
 
 try:
@@ -41,13 +56,20 @@ try:
             writer.writeheader()
 
         while True:
-            for container_id in CONTAINERS:
+            for container_id, profile in CONTAINERS.items():
+
                 reading = {
                     "timestamp": datetime.now().isoformat(),
                     "container_id": container_id,
-                    "temperature_c": round(random.uniform(2, 10), 2),
-                    "humidity_percent": round(random.uniform(75, 98), 2),
-                    "vibration_mm_s": round(random.uniform(0.05, 1.0), 2)
+                    "temperature_c": round(
+                        random.uniform(*profile["temperature"]), 2
+                    ),
+                    "humidity_percent": round(
+                        random.uniform(*profile["humidity"]), 2
+                    ),
+                    "vibration_mm_s": round(
+                        random.uniform(*profile["vibration"]), 2
+                    )
                 }
 
                 reading["sensor_status"] = validate_reading(reading)
@@ -55,10 +77,18 @@ try:
                 writer.writerow(reading)
                 file.flush()
 
+                risk_label = (
+                    "HIGH RISK"
+                    if container_id == "CONT_001"
+                    else "SAFE"
+                )
+
                 print(
                     f"{container_id} | "
-                    f"{reading['temperature_c']} °C | "
+                    f"{reading['temperature_c']} C | "
                     f"{reading['humidity_percent']}% | "
+                    f"{reading['vibration_mm_s']} mm/s | "
+                    f"{risk_label} | "
                     f"{reading['sensor_status']}"
                 )
 

@@ -1,4 +1,4 @@
-﻿import streamlit as st
+import streamlit as st
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -347,9 +347,9 @@ with st.sidebar:
         "Navigation",
         ["Overview & Analytics", "Container Monitoring", "Market Intelligence"],
         format_func=lambda value: {
-            "Overview & Analytics": "◫  Overview & Analytics",
-            "Container Monitoring": "◉  Container Monitoring",
-            "Market Intelligence": "↗  Market Intelligence",
+            "Overview & Analytics": "📊  Overview & Analytics",
+            "Container Monitoring": "📦  Container Monitoring",
+            "Market Intelligence": "📈  Market Intelligence",
         }[value],
         label_visibility="collapsed",
         key="dashboard_page",
@@ -358,9 +358,9 @@ with st.sidebar:
     st.markdown('<div class="sidebar-divider"></div><div class="sidebar-kicker">SENSOR THRESHOLDS</div>', unsafe_allow_html=True)
     st.markdown(
         """
-        <div class="threshold-row"><span>🌡 Temperature</span><strong>2–8 °C</strong></div>
+        <div class="threshold-row"><span>🌡️ Temperature</span><strong>2–8 °C</strong></div>
         <div class="threshold-row"><span>💧 Humidity</span><strong>80–95%</strong></div>
-        <div class="threshold-row"><span>〰 Vibration</span><strong>0.1–0.8 mm/s</strong></div>
+        <div class="threshold-row"><span>📳 Vibration</span><strong>0.1–0.8 mm/s</strong></div>
         <div class="sidebar-divider"></div>
         <div class="sidebar-note">
             <span class="note-dot"></span>
@@ -453,30 +453,43 @@ if page == "Overview & Analytics":
             with q1:
                 kpi_card("DATA", "TOTAL RECORDS", f'{quality["total"]:,}', "Original CSV records", "blue")
             with q2:
-                kpi_card("?", "VALID RECORDS", f'{quality["valid"]:,}', "Passed basic quality checks", "cyan")
+                kpi_card("✓", "VALID RECORDS", f'{quality["valid"]:,}', "Passed basic quality checks", "cyan")
             with q3:
                 kpi_card("!", "INVALID RECORDS", f'{quality["invalid"]:,}', "Missing, invalid or duplicate rows", "rose")
             with q4:
-                kpi_card("?", "DUPLICATES", f'{quality["duplicates"]:,}', "Repeated timestamp/container pairs", "violet")
+                kpi_card("▦", "DUPLICATES", f'{quality["duplicates"]:,}', "Repeated timestamp/container pairs", "violet")
 
-    section_heading("✦", "Operations overview", "A live-style summary of the selected sensor records")
+    section_heading("◈", "Operations overview", "A live-style summary of the selected sensor records")
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        kpi_card("▦", "CONTAINERS", total_containers, "Unique containers in view", "blue")
+        kpi_card("▣", "CONTAINERS", total_containers, "Unique containers in view", "blue")
     with c2:
         kpi_card("DATA", "SENSOR READINGS", f"{total_readings:,}", "Available sensor records", "cyan")
     with c3:
-        kpi_card("🌡", "AVERAGE TEMPERATURE", f"{avg_temp:.2f} °C", "Across selected readings", "violet")
+        kpi_card("🌡️", "AVERAGE TEMPERATURE", f"{avg_temp:.2f} °C", "Across selected readings", "violet")
     with c4:
         kpi_card("!", "ALERT READINGS", f"{alerts:,}", f"{alert_rate:.1f}% of selected readings", "rose")
 
-    section_heading("◉", "Container health", "Status based on the configured prototype thresholds")
-    container_groups = list(filtered.groupby("container_id"))
-    cards = st.columns(min(max(len(container_groups), 1), 3))
-    for index, (container_id, group) in enumerate(container_groups):
-        status = "CHECK REQUIRED" if (group["Risk Details"] != "Normal").any() else "VALID"
+    section_heading("◉", "Container health", "Status based on each container's latest sensor reading")
+
+    latest_readings = (
+        filtered.sort_values("timestamp")
+        .groupby("container_id", as_index=False)
+        .tail(1)
+    )
+
+    cards = st.columns(min(max(len(latest_readings), 1), 3))
+
+    for index, (_, reading) in enumerate(latest_readings.iterrows()):
+        container_id = reading["container_id"]
+        status = (
+            "CHECK REQUIRED"
+            if reading["Risk Details"] != "Normal"
+            else "VALID"
+        )
+
         with cards[index % len(cards)]:
-            status_card(container_id, status, len(group))
+            status_card(container_id, status, 1)
 
     section_heading("DATA", "Sensor performance", "Temperature pattern across monitored containers")
     chart_col, summary_col = st.columns([1.8, 1])
@@ -505,7 +518,7 @@ if page == "Overview & Analytics":
             unsafe_allow_html=True,
         )
 
-    section_heading("⚑", "Risk analysis & alerts", "Sensor records outside one or more configured limits")
+    section_heading("⚠", "Risk analysis & alerts", "Sensor records outside one or more configured limits")
 
     # Sensor-wise alert counts for the currently selected filters
     temperature_alerts = int((~filtered["temperature_c"].between(TEMP_MIN, TEMP_MAX)).sum())
@@ -533,7 +546,7 @@ if page == "Overview & Analytics":
             use_container_width=True, hide_index=True,
         )
 
-    section_heading("↗", "Market intelligence snapshot", "Summary returned by the Snowflake dbt analytics model")
+    section_heading("◈", "Market intelligence snapshot", "Summary returned by the Snowflake dbt analytics model")
     if market_error:
         st.info("Market snapshot is unavailable. " + market_error)
     elif market_df.empty:
@@ -548,7 +561,7 @@ if page == "Overview & Analytics":
             price = safe_number(selected_market["PRICE_PER_KG"]).mean()
             m1, m2, m3 = st.columns(3)
             with m1:
-                kpi_card("▣", "DBT RESULT ROWS", len(selected_market), "Rows returned by analytics model", "blue")
+                kpi_card("▦", "DBT RESULT ROWS", len(selected_market), "Rows returned by analytics model", "blue")
             with m2:
                 kpi_card("₹", "AVERAGE MOCK PRICE", f"₹{price:.2f}/kg" if pd.notna(price) else "—", "Illustrative market-price data", "violet")
             with m3:
@@ -560,7 +573,7 @@ if page == "Overview & Analytics":
 # PAGE 2 — CONTAINER MONITORING
 # =====================================================
 elif page == "Container Monitoring":
-    section_heading("◉", "Container monitoring", "Inspect sensor readings, trends and threshold breaches")
+    section_heading("▣", "Container monitoring", "Inspect sensor readings, trends and threshold breaches")
 
     metric_labels = {
         "Temperature (°C)": "temperature_c",
@@ -586,7 +599,7 @@ elif page == "Container Monitoring":
     fig.add_hrect(y0=lower, y1=upper, fillcolor="#39C6C8", opacity=0.08, line_width=0)
     st.plotly_chart(chart_layout(fig, 390), use_container_width=True)
 
-    section_heading("▤", "Sensor data explorer", "Search, sort and export the filtered records")
+    section_heading("⌕", "Sensor data explorer", "Search, sort and export the filtered records")
     search_text = st.text_input("Search records", placeholder="Search container, status or risk detail…")
     table_df = filtered.copy()
     if search_text:
@@ -604,13 +617,13 @@ elif page == "Container Monitoring":
     table_df = table_df.sort_values(sort_column, ascending=sort_ascending)
     st.dataframe(table_df, use_container_width=True, hide_index=True)
     st.download_button(
-        "⬇  Download sensor data (CSV)",
+        "↓  Download sensor data (CSV)",
         data=table_df.to_csv(index=False).encode("utf-8"),
         file_name="atmosync_sensor_data.csv",
         mime="text/csv",
     )
 
-    section_heading("⚑", "Threshold alerts", "Only readings that breach configured prototype limits")
+    section_heading("⚠", "Threshold alerts", "Only readings that breach configured prototype limits")
     alert_df = filtered[filtered["Risk Details"] != "Normal"]
     if alert_df.empty:
         st.success("No alert readings in the current filter.")
@@ -618,7 +631,7 @@ elif page == "Container Monitoring":
         st.dataframe(alert_df, use_container_width=True, hide_index=True)
 
     section_heading(
-        "◫",
+        "⌁",
         "Sensor Trends & Pattern Analysis",
         "Compare actual sensor readings with 3-reading moving averages"
     )
@@ -1244,6 +1257,7 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
 
 
 
