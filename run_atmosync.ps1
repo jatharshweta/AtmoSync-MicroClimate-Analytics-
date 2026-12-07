@@ -1,4 +1,4 @@
-﻿
+
 $ErrorActionPreference = "Stop"
 
 $ProjectDir = "D:\AtmoSync-Git\AtmoSync-MicroClimate-Analytics-"
@@ -84,6 +84,12 @@ try {
         -PassThru
 
     $Processes += $Consumer
+
+    Start-Sleep -Seconds 5
+
+    if ($Consumer.HasExited) {
+        throw "Snowflake consumer failed to start. Check consumer_error_$RunId.log."
+    }
 
     Write-Host "`nCollecting and streaming sensor data..." -ForegroundColor Cyan
 

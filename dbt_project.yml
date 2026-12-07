@@ -24,3 +24,8 @@ clean-targets:
 models:
   atmosync_dbt:
     +materialized: table
+
+# Seed configurations
+seeds:
+  atmosync_dbt:
+    +quote_columns: false

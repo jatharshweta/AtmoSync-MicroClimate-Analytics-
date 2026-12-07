@@ -1,3 +1,4 @@
+
 {{ config(materialized='table') }}
 
 WITH sensor_readings AS (
@@ -50,6 +51,7 @@ container_metrics AS (
 risk_scores AS (
     SELECT
         *,
+
         ROUND(
             LEAST(100, GREATEST(0,
                 CASE
@@ -64,7 +66,7 @@ risk_scores AS (
             LEAST(100, GREATEST(0,
                 CASE
                     WHEN avg_humidity BETWEEN 80 AND 95 THEN 0
-                    WHEN avg_humidity < 30 THEN (80 - avg_humidity) * 2
+                    WHEN avg_humidity < 80 THEN (80 - avg_humidity) * 2
                     ELSE (avg_humidity - 95) * 2
                 END
             )), 2
@@ -79,6 +81,7 @@ risk_scores AS (
             100.0 * breach_seconds / NULLIF(observed_seconds, 0),
             2
         ) AS exposure_risk_score
+
     FROM container_metrics
 ),
 
@@ -102,15 +105,19 @@ SELECT
     c.avg_humidity,
     c.avg_vibration,
     c.check_required_count,
+
     ROUND(a.observed_seconds / 60.0, 2)
         AS observed_monitoring_minutes,
+
     ROUND(a.breach_seconds / 60.0, 2)
         AS out_of_range_exposure_minutes,
+
     a.temperature_risk_score,
     a.humidity_risk_score,
     a.vibration_risk_score,
     a.exposure_risk_score,
     a.advanced_spoilage_risk_score,
+
     CASE
         WHEN a.observed_seconds IS NULL OR a.observed_seconds = 0
             THEN 'INSUFFICIENT DATA'
@@ -119,10 +126,12 @@ SELECT
         WHEN a.advanced_spoilage_risk_score >= 25 THEN 'MEDIUM'
         ELSE 'LOW'
     END AS risk_level,
+
     c.market_name AS recommended_market,
     c.commodity,
     c.price_per_kg,
     c.distance_km,
+
     CASE
         WHEN a.observed_seconds IS NULL OR a.observed_seconds = 0
             THEN 'DATA CHECK - Insufficient monitoring history'
@@ -134,8 +143,7 @@ SELECT
             THEN 'MEDIUM - Increase monitoring frequency'
         ELSE 'LOW - Continue normal monitoring'
     END AS recommendation
+
 FROM {{ ref('container_analytics') }} c
 LEFT JOIN advanced_risk a
     ON c.container_id = a.container_id
-
-

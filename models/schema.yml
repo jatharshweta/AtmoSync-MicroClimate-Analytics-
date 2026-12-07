@@ -1,4 +1,4 @@
-﻿version: 2
+version: 2
 
 models:
   - name: stg_sensor_readings
@@ -176,6 +176,12 @@ models:
                   - 'URGENT INSPECTION - Review before dispatch'
                   - 'CAUTION - Verify container conditions before dispatch'
                   - 'ROUTE REVIEW - Consider the highest-margin market'
+      - name: dispatch_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["DISPATCH BLOCKED", "UNPROFITABLE", "REVIEW REQUIRED"]
       - name: recommendation_generated_at
         data_tests:
           - not_null

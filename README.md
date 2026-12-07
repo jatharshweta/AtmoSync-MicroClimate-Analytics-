@@ -1,4 +1,4 @@
-﻿# AtmoSync - Micro-Climate Arbitrage Analytics
+﻿# AtmoSync – Micro-Climate Arbitrage Analytics
 
 **An IoT Data Streaming and Analytics Prototype for Perishable Agricultural Transportation**
 
@@ -6,9 +6,9 @@
 
 AtmoSync is a data analytics prototype designed to monitor simulated micro-climate conditions during the transportation of perishable agricultural products.
 
-The project combines Python-based sensor simulation, Apache Kafka, Snowflake, dbt, SQL analytics and Streamlit visualization.
+It combines Python-based sensor simulation, Apache Kafka, Snowflake, dbt, SQL analytics and Streamlit visualization.
 
-It explores how sensor readings and market reference data can support container monitoring, spoilage-risk analysis and agricultural market recommendations.
+The system analyzes sensor readings and market reference data to support container monitoring, spoilage-risk assessment and market recommendations.
 
 ## Project Objectives
 
@@ -18,28 +18,29 @@ It explores how sensor readings and market reference data can support container 
 - Store sensor data in Snowflake.
 - Transform raw data using dbt.
 - Perform container-level analytics.
-- Analyze temperature conditions and container routes.
-- Calculate prototype spoilage risk and arbitrage margins.
-- Generate container monitoring and rerouting recommendations.
-- Display analytical results through a dashboard.
+- Analyze temperature conditions and transportation routes.
+- Calculate spoilage risk and arbitrage margins.
+- Generate alerts and rerouting recommendations.
+- Display analytical results through an interactive dashboard.
 
 ## Technology Stack
 
 | Technology | Purpose |
 |---|---|
 | Python | Sensor simulation and data processing |
-| Apache Kafka | Event streaming |
+| Apache Kafka | Real-time event streaming |
 | Docker | Kafka deployment |
 | Snowflake | Cloud data warehouse |
 | dbt Core | Data transformation and testing |
-| SQL | Data analysis |
-| Streamlit | Analytics dashboard |
-| Plotly | Interactive visualizations |
+| SQL | Analytical queries |
+| Streamlit | Interactive dashboard |
+| Plotly | Data visualization |
+| Pandas | Data processing |
 | Git and GitHub | Version control |
 
 ## System Architecture
 
-### 1. Sensor Data Generation
+### 1. Sensor Data Generation and Streaming
 
 ```text
 Python IoT Simulator
@@ -61,7 +62,7 @@ Kafka Consumer
 Snowflake RAW Table
 ```
 
-**Integration status:** Producer and Consumer code are implemented. Complete Kafka-to-Snowflake ingestion is pending final integration verification.
+Producer and consumer implementations are available. Complete Kafka-to-Snowflake integration requires final verification.
 
 ### 2. Data Transformation and Analytics
 
@@ -75,13 +76,13 @@ dbt Staging Models
 dbt Analytics Models
       |
       v
-Snowflake ANALYTICS
+Snowflake Analytics Tables
       |
       v
 Streamlit Dashboard
 ```
 
-The existing Snowflake RAW data has also been loaded through CSV upload.
+CSV-based data loading is also supported for the existing Snowflake RAW data.
 
 ## Implemented Features
 
@@ -91,15 +92,16 @@ The existing Snowflake RAW data has also been loaded through CSV upload.
 - Simulates two transportation containers.
 - Generates temperature, humidity and vibration values.
 - Stores readings in CSV format.
+- Continuously appends sensor readings.
 
 ### 2. Apache Kafka
 
 - Kafka topic: `sensor_readings`
-- Python Kafka Producer implemented.
-- Python Kafka Consumer implemented.
-- Producer monitors newly appended CSV readings.
-- Consumer is configured to save messages to Snowflake.
-- End-to-end integration still requires final verification.
+- Python Kafka Producer.
+- Python Kafka Consumer.
+- Producer monitors newly appended CSV records.
+- Consumer is configured for Snowflake ingestion.
+- Manual Kafka offset commits and Snowflake MERGE operations are implemented.
 
 ### 3. Snowflake Data Warehouse
 
@@ -113,16 +115,19 @@ Configured database objects:
 
 ### 4. dbt Data Transformation
 
-Implemented project models include:
+Implemented models include:
 
-- `stg_sensor_readings` - Cleans and classifies sensor readings.
-- `container_analytics` - Calculates container-level metrics.
-- `spoilage_arbitrage` - Performs prototype spoilage-risk and arbitrage analysis.
-- `container_routes_analysis` - Analyzes container route information.
-- `temperature_analysis` - Analyzes temperature readings.
-- Additional alert and analytics models.
+- `stg_sensor_readings` – Cleans and classifies sensor readings.
+- `container_analytics` – Calculates container-level metrics.
+- `spoilage_arbitrage` – Calculates spoilage-risk scores.
+- `market_arbitrage_analysis` – Performs financial and market analysis.
+- `container_rerouting_recommendations` – Generates market recommendations.
+- `container_routes_analysis` – Analyzes transportation routes.
+- `temperature_analysis` – Analyzes temperature readings.
+- `container_alerts` – Generates container alerts.
+- `alert_summary` – Summarizes alert information.
 
-Seed datasets include:
+Seed datasets:
 
 - `market_prices.csv`
 - `container_routes.csv`
@@ -132,11 +137,13 @@ Seed datasets include:
 - Temperature risk scoring.
 - Humidity risk scoring.
 - Vibration risk scoring.
-- Exposure risk scoring.
+- Out-of-range exposure analysis.
 - Combined spoilage-risk classification.
-- Estimated purchase and transportation costs.
+- Estimated purchase cost.
+- Estimated transportation cost.
 - Estimated spoilage loss.
 - Net arbitrage margin calculation.
+- Market ranking and profitability analysis.
 - Container rerouting recommendations.
 
 ### 6. Streamlit Dashboard
@@ -145,118 +152,22 @@ The dashboard contains three main sections:
 
 - **Overview & Analytics:** Project-level analytical overview.
 - **Container Monitoring:** Container-wise sensor monitoring and alerts.
-- **Market Intelligence:** Market reference data and analytical recommendations.
+- **Market Intelligence:** Market prices, profitability and recommendations.
 
-Additional dashboard features include:
+Additional features:
 
 - Interactive Plotly charts.
-- Sensor-wise alert summary.
-- Container recommendations.
+- Container-level analytics.
+- Sensor alert summaries.
+- Market filters.
 - Data quality summary cards.
 
 ### 7. Data Validation
 
-The sensor validation script checks:
+The validation script checks:
 
 - Required CSV columns.
 - Missing values.
 - Invalid numeric values.
 - Duplicate records.
-- Sensor range errors.
-
-Script: `scripts/validate_sensor_data.py`
-
-### 8. Pipeline Automation
-
-PowerShell pipeline script: `run_atmosync.ps1`
-
-The script is configured to:
-
-- Validate sensor data before dbt execution.
-- Run `dbt build` after successful validation.
-- Generate timestamp-based log files.
-- Handle pipeline errors.
-
-Execution and final integration verification are pending.
-
-## Project Structure
-
-```text
-AtmoSync/
-|
-|-- main.py
-|-- sensor_readings.csv
-|-- requirements.txt
-|-- README.md
-|-- PROJECT_STATUS.md
-|-- WEEK4_IMPLEMENTATION.md
-|-- OPTIMIZATION.md
-|-- run_atmosync.ps1
-|
-|-- kafka/
-|   |-- producer.py
-|   |-- consumer.py
-|   |-- consumer_backup_before_snowflake.py
-|
-|-- frontend/
-|   |-- app.py
-|   |-- assets/
-|
-|-- scripts/
-|   |-- validate_sensor_data.py
-|
-|-- atmosync_dbt/
-|   |-- dbt_project.yml
-|   |-- seeds/
-|   |-- models/
-|
-|-- logs/
-```
-
-## Assumptions and Limitations
-
-- Sensor readings are simulated; no physical IoT sensors are connected.
-- Market prices and financial inputs use prototype/mock data.
-- Risk thresholds and spoilage percentages are prototype assumptions.
-- Risk classification is not a scientifically validated food-safety prediction.
-- Complete Kafka-to-Snowflake ingestion is not yet verified.
-- External Slack and Email notifications are not implemented.
-- The Streamlit dashboard is the current visualization interface.
-- Apache Superset deployment is deferred.
-
-## Pending Core Work
-
-- Complete Kafka-to-Snowflake integration.
-- Complete dbt and Snowflake integration.
-- Finalize dashboard data integration.
-- Update project documentation after development.
-- Perform complete end-to-end testing after development is finished.
-
-## Future Enhancements
-
-- Physical IoT sensor integration.
-- Automated scheduled pipeline execution.
-- Slack and Email notifications.
-- Snowflake performance benchmarking.
-- Apache Superset deployment.
-- Live agricultural market-price integration.
-
-## Documentation
-
-- [Project Architecture](project_architecture.md)
-- [Data Sources](data_sources.md)
-- [Project Status](PROJECT_STATUS.md)
-- [Week 4 Implementation](WEEK4_IMPLEMENTATION.md)
-- [Optimization](OPTIMIZATION.md)
-
-## Project Information
-
-**Project:** AtmoSync - Micro-Climate Arbitrage Analytics
-
-**Developer:** Shweta Jathar
-
-**Repository:** [AtmoSync on GitHub](https://github.com/jatharshweta/AtmoSync-MicroClimate-Analytics-)
-
----
-
-*AtmoSync is an academic analytics prototype. Its simulated readings and financial recommendations are intended for demonstration and learning purposes.*
+- Sensor range errors
